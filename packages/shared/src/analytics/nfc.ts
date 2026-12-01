@@ -505,3 +505,21 @@ export function nfcPeriodDocIds(today: string, days: number): string[] {
   }
   return ids;
 }
+
+/**
+ * The document ids of the period just before `nfcPeriodDocIds(today, days)`,
+ * the same length and kind, newest last — what the screen compares against.
+ *
+ * Anchored on the day before the current period's first document, so the two
+ * never overlap: thirty days before the last thirty, or the twelve months
+ * before the last twelve. The second ends where the first begins, so a
+ * screen can read both with one range query.
+ */
+export function nfcPreviousPeriodDocIds(today: string, days: number): string[] {
+  const first = nfcPeriodDocIds(today, days)[0];
+  if (!first) return [];
+  const key = first.slice(first.indexOf('-') + 1);
+  const [y, m, d] = key.split('-').map(Number) as [number, number, number?];
+  const dayBefore = new Date(Date.UTC(y, m - 1, d ?? 1) - 86_400_000).toISOString().slice(0, 10);
+  return nfcPeriodDocIds(dayBefore, days);
+}

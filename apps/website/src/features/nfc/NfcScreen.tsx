@@ -180,12 +180,18 @@ function NfcBody({ withRevenue }: { withRevenue: boolean }) {
 function Report({ reading, rangeLabel }: { reading: NfcReading; rangeLabel: string }) {
   const summary = summarizeNfcStats(reading.bySlug);
   const period = rangeLabel.toLowerCase();
+  // "Last 30 days" → "previous 30 days".
+  const before = period.replace(/^last /, 'previous ');
+  const compared = reading.previous.counted;
+  const was = summarizeNfcStats(reading.previous.bySlug);
 
   if (summary.scans === 0) {
     return (
       <p className="fin__empty">
-        No tags were tapped in the {period}. Taps are counted from the App Clip, the SPSM Connect
-        app and the website alike, so a tap from any phone would show here.
+        No tags were tapped in the {period}
+        {compared && was.scans > 0 && ` (${count(was.scans)} in the ${before})`}. Taps are counted
+        from the App Clip, the SPSM Connect app and the website alike, so a tap from any phone would
+        show here.
       </p>
     );
   }
@@ -195,20 +201,22 @@ function Report({ reading, rangeLabel }: { reading: NfcReading; rangeLabel: stri
   const byMonth = reading.series[0]?.id.startsWith('month-') ?? false;
   // Visits that reached the first step drawn under their own tag — the one
   // number that says whether a tap leads anywhere.
-  const engaged = summary.ranked.reduce((sum, { slug, counts }) => {
-    const first = NFC_FUNNELS[slug][0];
-    return sum + (first ? counts.actions[first] : 0);
-  }, 0);
-  const revenueTotal = reading.revenue
-    ? NFC_SLUGS.reduce((sum, slug) => sum + reading.revenue![slug].cents, 0)
-    : null;
+  const engaged = engagedOf(reading.bySlug);
+  const engagedBefore = engagedOf(reading.previous.bySlug);
+  const revenueTotal = reading.revenue ? centsOf(reading.revenue) : null;
+  const revenueBefore = reading.previous.revenue ? centsOf(reading.previous.revenue) : 0;
   const untapped = NFC_SLUGS.filter((slug) => reading.bySlug[slug].scans === 0);
 
   return (
     <>
       <section className="fin__section nfc__first">
         <div className="fin__tiles">
-          <Tile label={`Taps, ${period}`} value={count(summary.scans)} strong />
+          <Tile
+            label={`Taps, ${period}`}
+            value={count(summary.scans)}
+            change={compared ? compare(summary.scans, was.scans, count) : null}
+            strong
+          />
           {top && (
             <Tile
               label="Most tapped tag"
@@ -225,9 +233,21 @@ function Report({ reading, rangeLabel }: { reading: NfcReading; rangeLabel: stri
             label="Went on to a next step"
             value={share(engaged, summary.scans) ?? '—'}
             note={`${count(engaged)} of ${count(summary.scans)} taps`}
+            change={compared ? comparePoints(engaged, summary.scans, engagedBefore, was.scans) : null}
           />
-          {revenueTotal !== null && <Tile label="Money from taps" value={money(revenueTotal)} />}
+          {revenueTotal !== null && (
+            <Tile
+              label="Money from taps"
+              value={money(revenueTotal)}
+              change={compared ? compare(revenueTotal, revenueBefore, money) : null}
+            />
+          )}
         </div>
+        <p className="fin__foot">
+          {compared
+            ? `Arrows compare with the ${before}.`
+            : `No comparison with the ${before}: the tags were not being counted for all of it yet.`}
+        </p>
       </section>
 
       <section className="fin__section">
@@ -274,6 +294,7 @@ function Report({ reading, rangeLabel }: { reading: NfcReading; rangeLabel: stri
               counts={counts}
               total={summary.scans}
               revenue={reading.revenue ? reading.revenue[slug] : null}
+              change={compared ? compare(counts.scans, reading.previous.bySlug[slug].scans, count) : null}
             />
           ))}
         </ul>
@@ -289,7 +310,9 @@ function Report({ reading, rangeLabel }: { reading: NfcReading; rangeLabel: stri
         </p>
       </section>
 
-      {reading.revenue && <Revenue revenue={reading.revenue} period={period} />}
+      {reading.revenue && (
+        <Revenue revenue={reading.revenue} period={period} change={compared ? compare(revenueTotal ?? 0, revenueBefore, money) : null} />
+      )}
     </>
   );
 }
@@ -412,11 +435,13 @@ function TagCard({
   counts,
   total,
   revenue,
+  change,
 }: {
   slug: NfcSlug;
   counts: NfcSlugCounts;
   total: number;
   revenue: NfcSlugRevenue | null;
+  change: Change | null;
 }) {
   return (
     <li className="nfc__tag">
@@ -426,6 +451,7 @@ function TagCard({
           <strong>{count(counts.scans)}</strong> {plural(counts.scans, 'tap')}
           <span className="nfc__pct"> · {share(counts.scans, total)} of all</span>
         </p>
+        {change && <ChangeNote change={change} />}
       </div>
 
       <ol className="nfc__steps">
@@ -479,7 +505,15 @@ function TagCard({
 }
 
 /** Totals only: the per-tag figures are already on each tag's card. */
-function Revenue({ revenue, period }: { revenue: Record<NfcSlug, NfcSlugRevenue>; period: string }) {
+function Revenue({
+  revenue,
+  period,
+  change,
+}: {
+  revenue: Record<NfcSlug, NfcSlugRevenue>;
+  period: string;
+  change: Change | null;
+}) {
   const slices = NFC_SLUGS.map((slug) => revenue[slug]);
   const total = slices.reduce((sum, row) => sum + row.cents, 0);
   const purchases = slices.reduce((sum, row) => sum + row.count, 0);
@@ -506,6 +540,7 @@ function Revenue({ revenue, period }: { revenue: Record<NfcSlug, NfcSlugRevenue>
             label="From taps"
             value={money(total)}
             note={`${count(purchases)} ${plural(purchases, 'purchase')}`}
+            change={change}
             strong
           />
           <Tile label="Bookstore" value={money(bookstore)} />
@@ -523,14 +558,92 @@ function Revenue({ revenue, period }: { revenue: Record<NfcSlug, NfcSlugRevenue>
   );
 }
 
-function Tile({ label, value, note, strong }: { label: string; value: string; note?: string | null | undefined; strong?: boolean }) {
+function Tile({
+  label,
+  value,
+  note,
+  change,
+  strong,
+}: {
+  label: string;
+  value: string;
+  note?: string | null | undefined;
+  change?: Change | null | undefined;
+  strong?: boolean;
+}) {
   return (
     <div className={strong ? 'fin__tile fin__tile--strong' : 'fin__tile'}>
       <span className="fin__tileLabel">{label}</span>
       <span className="fin__tileValue">{value}</span>
       {note && <span className="fin__sub">{note}</span>}
+      {change && <ChangeNote change={change} />}
     </div>
   );
+}
+
+/**
+ * How a figure moved against the previous period.
+ *
+ * `up` and `down` are directions, not verdicts, so they share one colour: more
+ * taps is good news, but the screen does not presume to say so about every
+ * figure on it.
+ */
+interface Change {
+  direction: 'up' | 'down' | 'same';
+  text: string;
+}
+
+function ChangeNote({ change }: { change: Change }) {
+  const arrow = change.direction === 'up' ? '↑' : change.direction === 'down' ? '↓' : '→';
+  return (
+    <span className="nfc__change" data-direction={change.direction}>
+      <span aria-hidden="true">{arrow} </span>
+      {change.text}
+    </span>
+  );
+}
+
+/** A count or a sum of money, as a percentage change and what it was. */
+function compare(now: number, before: number, format: (value: number) => string): Change {
+  if (before === 0) {
+    return now === 0
+      ? { direction: 'same', text: 'None before either' }
+      : { direction: 'up', text: 'Up from none' };
+  }
+  const percent = Math.round(((now - before) / before) * 100);
+  if (percent === 0) return { direction: 'same', text: `Same as before (${format(before)})` };
+  return {
+    direction: percent > 0 ? 'up' : 'down',
+    text: `${percent > 0 ? 'Up' : 'Down'} ${Math.abs(percent)}% from ${format(before)}`,
+  };
+}
+
+/**
+ * A rate, compared in percentage points. "Up 5 points from 32%" says what
+ * happened; "up 15%" of a percentage would leave the reader to work it out.
+ */
+function comparePoints(part: number, whole: number, partBefore: number, wholeBefore: number): Change | null {
+  const now = nfcPercent(part, whole);
+  const then = nfcPercent(partBefore, wholeBefore);
+  if (now === null || then === null) return null;
+  const points = now - then;
+  if (points === 0) return { direction: 'same', text: `Same as before (${then}%)` };
+  return {
+    direction: points > 0 ? 'up' : 'down',
+    text: `${points > 0 ? 'Up' : 'Down'} ${Math.abs(points)} ${Math.abs(points) === 1 ? 'point' : 'points'} from ${then}%`,
+  };
+}
+
+/** Visits that reached the first step drawn under their own tag. */
+function engagedOf(bySlug: Record<NfcSlug, NfcSlugCounts>): number {
+  return NFC_SLUGS.reduce((sum, slug) => {
+    const first = NFC_FUNNELS[slug][0];
+    return sum + (first ? bySlug[slug].actions[first] : 0);
+  }, 0);
+}
+
+function centsOf(revenue: Record<NfcSlug, NfcSlugRevenue>): number {
+  return NFC_SLUGS.reduce((sum, slug) => sum + revenue[slug].cents, 0);
 }
 
 function count(value: number): string {

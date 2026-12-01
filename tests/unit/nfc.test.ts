@@ -6,6 +6,7 @@ import {
   nfcPercent,
   nfcPeriodDocIds,
   nfcPeriodIds,
+  nfcPreviousPeriodDocIds,
   nfcPlatformFromUserAgent,
   nfcRevenuePaths,
   nfcStatsPaths,
@@ -169,5 +170,27 @@ describe('nfcPeriodDocIds', () => {
     expect(ids).toHaveLength(12);
     expect(ids[0]).toBe('month-2025-12');
     expect(ids[11]).toBe('month-2026-11');
+  });
+});
+
+describe('nfcPreviousPeriodDocIds', () => {
+  it('is the same number of days, ending the day before the period starts', () => {
+    expect(nfcPreviousPeriodDocIds('2026-12-02', 4)).toEqual([
+      'day-2026-11-25',
+      'day-2026-11-26',
+      'day-2026-11-27',
+      'day-2026-11-28',
+    ]);
+    const ninety = nfcPreviousPeriodDocIds('2026-11-21', 90);
+    expect(ninety).toHaveLength(90);
+    expect(ninety[89]).toBe(`day-${'2026-08-23'}`);
+    expect(nfcPeriodDocIds('2026-11-21', 90)[0]).toBe('day-2026-08-24');
+  });
+
+  it('is the twelve months before the last twelve', () => {
+    const ids = nfcPreviousPeriodDocIds('2026-11-21', 365);
+    expect(ids).toHaveLength(12);
+    expect(ids[0]).toBe('month-2024-12');
+    expect(ids[11]).toBe('month-2025-11');
   });
 });

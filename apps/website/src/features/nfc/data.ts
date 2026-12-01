@@ -1,9 +1,10 @@
-import { collection, documentId, getDocs, query, where } from 'firebase/firestore';
+import { collection, documentId, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
 import {
   COLLECTIONS,
   PARISH_TIME_ZONE,
   dayKey,
   nfcPeriodDocIds,
+  nfcPreviousPeriodDocIds,
   sumNfcRevenue,
   sumNfcStats,
   type NfcSlug,
@@ -42,6 +43,17 @@ export interface NfcReading {
   series: { id: string; scans: number }[];
   /** Null when the reader does not hold Finance. */
   revenue: Record<NfcSlug, NfcSlugRevenue> | null;
+  /**
+   * The same figures for the period just before, to compare against.
+   *
+   * `counted` is false when counting began after that period started, so the
+   * screen says nothing rather than comparing against a half-empty period.
+   */
+  previous: {
+    counted: boolean;
+    bySlug: Record<NfcSlug, NfcSlugCounts>;
+    revenue: Record<NfcSlug, NfcSlugRevenue> | null;
+  };
 }
 
 async function readRange(collectionName: string, ids: string[]): Promise<Map<string, unknown>> {
@@ -60,19 +72,57 @@ async function readRange(collectionName: string, ids: string[]): Promise<Map<str
   return found;
 }
 
+/**
+ * The first day anything was counted, as `YYYY-MM-DD`, or null.
+ *
+ * A day's document exists only if somebody tapped that day, so an empty
+ * stretch cannot tell "quiet" from "not counting yet"; the earliest document
+ * can. Day ids sort before month ids, and by date among themselves.
+ */
+async function firstCountedDay(): Promise<string | null> {
+  const snapshot = await getDocs(
+    query(
+      collection(db(), COLLECTIONS.nfcStats),
+      where(documentId(), '>=', 'day-'),
+      where(documentId(), '<', 'day.'),
+      orderBy(documentId()),
+      limit(1),
+    ),
+  );
+  return snapshot.docs[0]?.id.slice('day-'.length) ?? null;
+}
+
+/** The first calendar day a period document covers. */
+function startDay(id: string): string {
+  const key = id.slice(id.indexOf('-') + 1);
+  return key.length === 7 ? `${key}-01` : key;
+}
+
 export async function readNfcPeriod(days: number, withRevenue: boolean): Promise<NfcReading> {
-  const ids = nfcPeriodDocIds(dayKey(new Date(), PARISH_TIME_ZONE), days);
-  const [stats, money] = await Promise.all([
-    readRange(COLLECTIONS.nfcStats, ids),
-    withRevenue ? readRange(COLLECTIONS.nfcRevenue, ids) : Promise.resolve(null),
+  const today = dayKey(new Date(), PARISH_TIME_ZONE);
+  const ids = nfcPeriodDocIds(today, days);
+  const before = nfcPreviousPeriodDocIds(today, days);
+  // The previous period ends where this one begins, so one range covers both.
+  const span = [...before, ...ids];
+  const [stats, money, firstDay] = await Promise.all([
+    readRange(COLLECTIONS.nfcStats, span),
+    withRevenue ? readRange(COLLECTIONS.nfcRevenue, span) : Promise.resolve(null),
+    firstCountedDay(),
   ]);
+  const pick = (found: Map<string, unknown>, wanted: string[]) =>
+    wanted.filter((id) => found.has(id)).map((id) => found.get(id));
   const series = ids.map((id) => {
     const one = sumNfcStats(stats.has(id) ? [stats.get(id)] : []);
     return { id, scans: Object.values(one).reduce((total, counts) => total + counts.scans, 0) };
   });
   return {
-    bySlug: sumNfcStats([...stats.values()]),
+    bySlug: sumNfcStats(pick(stats, ids)),
     series,
-    revenue: money ? sumNfcRevenue([...money.values()]) : null,
+    revenue: money ? sumNfcRevenue(pick(money, ids)) : null,
+    previous: {
+      counted: Boolean(firstDay && before[0] && firstDay <= startDay(before[0])),
+      bySlug: sumNfcStats(pick(stats, before)),
+      revenue: money ? sumNfcRevenue(pick(money, before)) : null,
+    },
   };
 }

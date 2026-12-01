@@ -42642,6 +42642,25 @@ body.is-camp-dragging {
 .nfc__first {
   margin-top: var(--space-lg, 1.5rem);
 }
+/* Against the previous period. One colour for up and down alike: they are
+   directions, and the screen does not call every rise good news. */
+.nfc__change {
+  display: block;
+  margin-top: 0.15rem;
+  font-family: var(--font-ui, system-ui, sans-serif);
+  font-size: var(--type-micro, 0.8125rem);
+  color: var(--color-ink-soft, #4b413e);
+  font-variant-numeric: tabular-nums;
+}
+.nfc__change[data-direction='up'] > span,
+.nfc__change[data-direction='down'] > span {
+  color: var(--color-accent, #992a21);
+  font-weight: 600;
+}
+.nfc__tagHead .nfc__change {
+  flex-basis: 100%;
+  margin-top: 0;
+}
 /* Two headline tiles a row on a phone rather than five stacked. */
 .nfc__first .fin__tiles {
   grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
