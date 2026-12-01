@@ -37,23 +37,59 @@ export const NFC_RANGES = [
   { days: 365, label: 'Last 12 months' },
 ] as const;
 
+/**
+ * Everything read for a period, kept per document so the screen can add up
+ * any part of it: the whole period, the one before, or a single day.
+ */
 export interface NfcReading {
+  /** The period's document ids, oldest first: days, or months past ninety days. */
+  ids: string[];
+  /** The period of the same length just before, oldest first. */
+  before: string[];
+  /** The first day anything was ever counted, `YYYY-MM-DD`, or null. */
+  firstDay: string | null;
+  /** Raw `nfcStats` documents by id. A day nobody tapped has none. */
+  stats: Record<string, unknown>;
+  /** Raw `nfcRevenue` documents by id, or null when the reader does not hold Finance. */
+  revenue: Record<string, unknown> | null;
+}
+
+export interface NfcFigures {
   bySlug: Record<NfcSlug, NfcSlugCounts>;
-  /** Total taps per document in the period, oldest first — days, or months past ninety days. */
-  series: { id: string; scans: number }[];
-  /** Null when the reader does not hold Finance. */
   revenue: Record<NfcSlug, NfcSlugRevenue> | null;
-  /**
-   * The same figures for the period just before, to compare against.
-   *
-   * `counted` is false when counting began after that period started, so the
-   * screen says nothing rather than comparing against a half-empty period.
-   */
-  previous: {
-    counted: boolean;
-    bySlug: Record<NfcSlug, NfcSlugCounts>;
-    revenue: Record<NfcSlug, NfcSlugRevenue> | null;
+}
+
+/** The figures for some of the documents read, added up. */
+export function figuresFor(reading: NfcReading, ids: readonly string[]): NfcFigures {
+  const pick = (found: Record<string, unknown>) => ids.filter((id) => id in found).map((id) => found[id]);
+  return {
+    bySlug: sumNfcStats(pick(reading.stats)),
+    revenue: reading.revenue ? sumNfcRevenue(pick(reading.revenue)) : null,
   };
+}
+
+/** Taps in one document. */
+export function scansIn(reading: NfcReading, id: string): number {
+  const one = sumNfcStats(id in reading.stats ? [reading.stats[id]] : []);
+  return Object.values(one).reduce((total, counts) => total + counts.scans, 0);
+}
+
+/** Whether counting had begun by the start of these documents, so a comparison is fair. */
+export function wasCounting(reading: NfcReading, ids: readonly string[]): boolean {
+  const first = ids[0];
+  return Boolean(reading.firstDay && first && reading.firstDay <= startDay(first));
+}
+
+/**
+ * What one day or month is compared with: the same weekday a week earlier, or
+ * the month before. A Sunday against a Sunday, because the parish's week is
+ * not even and a Sunday against the Saturday before says nothing.
+ */
+export function comparisonId(id: string): string {
+  const key = id.slice(id.indexOf('-') + 1);
+  const [y, m, d] = key.split('-').map(Number) as [number, number, number?];
+  if (id.startsWith('month-')) return `month-${new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7)}`;
+  return `day-${new Date(Date.UTC(y, m - 1, (d ?? 1) - 7)).toISOString().slice(0, 10)}`;
 }
 
 async function readRange(collectionName: string, ids: string[]): Promise<Map<string, unknown>> {
@@ -109,20 +145,11 @@ export async function readNfcPeriod(days: number, withRevenue: boolean): Promise
     withRevenue ? readRange(COLLECTIONS.nfcRevenue, span) : Promise.resolve(null),
     firstCountedDay(),
   ]);
-  const pick = (found: Map<string, unknown>, wanted: string[]) =>
-    wanted.filter((id) => found.has(id)).map((id) => found.get(id));
-  const series = ids.map((id) => {
-    const one = sumNfcStats(stats.has(id) ? [stats.get(id)] : []);
-    return { id, scans: Object.values(one).reduce((total, counts) => total + counts.scans, 0) };
-  });
   return {
-    bySlug: sumNfcStats(pick(stats, ids)),
-    series,
-    revenue: money ? sumNfcRevenue(pick(money, ids)) : null,
-    previous: {
-      counted: Boolean(firstDay && before[0] && firstDay <= startDay(before[0])),
-      bySlug: sumNfcStats(pick(stats, before)),
-      revenue: money ? sumNfcRevenue(pick(money, before)) : null,
-    },
+    ids,
+    before,
+    firstDay,
+    stats: Object.fromEntries(stats),
+    revenue: money ? Object.fromEntries(money) : null,
   };
 }

@@ -42614,60 +42614,94 @@ body.is-camp-dragging {
  * side in the same menu should read as one family. These are only the parts
  * a report of counts needs and a report of money did not.
  * ------------------------------------------------------------------------- */
-/* Period picker: all four periods on show, the current one filled. */
-.nfc__periods {
+/* Period: plain text tabs with a rule under the current one. */
+.nfc__top {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  border-bottom: 1px solid var(--color-rule, #e0cac3);
 }
-.nfc__period {
+.nfc__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+}
+.nfc__tab {
+  padding: 0.5rem 0;
+  margin-bottom: -1px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
   font-family: var(--font-ui, system-ui, sans-serif);
-  font-size: var(--type-micro, 0.8125rem);
-  padding: 0.4rem 0.8rem;
-  border: 1px solid var(--color-rule, #e0cac3);
-  border-radius: 999px;
-  background: var(--color-paper-raised, #fdf7f4);
-  color: var(--color-ink-soft, #4b413e);
+  font-size: var(--type-small, 0.9375rem);
+  color: var(--color-ink-faint, #6f5f5a);
   cursor: pointer;
 }
-.nfc__period:hover {
-  border-color: var(--color-ink-faint, #6f5f5a);
+.nfc__tab:hover {
   color: var(--color-ink, #2f2723);
 }
-.nfc__period[aria-checked='true'] {
-  border-color: var(--color-accent, #992a21);
-  background: var(--color-accent, #992a21);
-  color: #fff;
-}
-.nfc__first {
-  margin-top: var(--space-lg, 1.5rem);
-}
-/* Against the previous period. One colour for up and down alike: they are
-   directions, and the screen does not call every rise good news. */
-.nfc__change {
-  display: block;
-  margin-top: 0.15rem;
-  font-family: var(--font-ui, system-ui, sans-serif);
-  font-size: var(--type-micro, 0.8125rem);
-  color: var(--color-ink-soft, #4b413e);
-  font-variant-numeric: tabular-nums;
-}
-.nfc__change[data-direction='up'] > span,
-.nfc__change[data-direction='down'] > span {
-  color: var(--color-accent, #992a21);
+.nfc__tab[aria-checked='true'] {
+  border-bottom-color: var(--color-ink, #2f2723);
+  color: var(--color-ink, #2f2723);
   font-weight: 600;
 }
-.nfc__tagHead .nfc__change {
-  flex-basis: 100%;
-  margin-top: 0;
+.nfc__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-ui, system-ui, sans-serif);
+  font-size: var(--type-small, 0.9375rem);
+  color: var(--color-accent, #992a21);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
 }
-/* Two headline tiles a row on a phone rather than five stacked. */
-.nfc__first .fin__tiles {
-  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+.nfc__link:disabled {
+  color: var(--color-ink-faint, #6f5f5a);
+  text-decoration: none;
+  cursor: default;
 }
 
-/* Taps over the period. Divs rather than a chart library: it is one series,
-   and the readout line above carries the exact figure for the picked bar. */
+.nfc__section {
+  margin-top: var(--space-lg, 1.75rem);
+}
+.nfc__h2 {
+  margin: 0;
+  font-size: var(--type-h3, 1.35rem);
+}
+.nfc__lede,
+.nfc__note,
+.nfc__fine p,
+.nfc__detail {
+  font-family: var(--font-ui, system-ui, sans-serif);
+  color: var(--color-ink-faint, #6f5f5a);
+  max-width: 62ch;
+}
+.nfc__lede {
+  margin: 0.25rem 0 0.75rem;
+  font-size: var(--type-small, 0.9375rem);
+}
+.nfc__note {
+  margin: 0.5rem 0 0;
+  font-size: var(--type-micro, 0.8125rem);
+}
+.nfc__detail {
+  display: block;
+  font-size: var(--type-micro, 0.8125rem);
+  font-variant-numeric: tabular-nums;
+}
+.nfc__fine {
+  padding-top: var(--space-sm, 0.75rem);
+  border-top: 1px solid var(--color-rule, #e0cac3);
+}
+.nfc__fine p {
+  margin: 0 0 0.4rem;
+  font-size: var(--type-micro, 0.8125rem);
+}
+
+/* The chart. Plain bars; the picked one goes dark and the rest go pale. */
 .nfc__chart {
   font-family: var(--font-ui, system-ui, sans-serif);
 }
@@ -42678,237 +42712,184 @@ body.is-camp-dragging {
   color: var(--color-ink-soft, #4b413e);
   font-variant-numeric: tabular-nums;
 }
-.nfc__readout strong {
-  color: var(--color-ink, #2f2723);
-}
 .nfc__plot {
   position: relative;
-  padding-left: 2.25rem;
+  padding-left: 2rem;
 }
-.nfc__axisMax {
+.nfc__max {
   position: absolute;
-  top: 0;
+  top: -0.35em;
   left: 0;
-  width: 2rem;
+  width: 1.6rem;
   text-align: right;
   font-size: var(--type-micro, 0.8125rem);
   color: var(--color-ink-faint, #6f5f5a);
   font-variant-numeric: tabular-nums;
-  line-height: 1;
 }
-.nfc__series {
+.nfc__bars {
   display: flex;
   align-items: stretch;
   gap: 2px;
-  height: 8rem;
-  padding-bottom: 1px;
-  border-bottom: 1px solid var(--color-rule, #e0cac3);
-  /* A faint line at the top: the busiest bar reaches it, and the figure
-     beside it says what that is. */
-  background: linear-gradient(var(--color-rule, #e0cac3), var(--color-rule, #e0cac3)) top / 100% 1px no-repeat;
-  border-radius: 2px;
+  height: 7rem;
+  border-top: 1px dotted var(--color-rule, #e0cac3);
+  border-bottom: 1px solid var(--color-ink-faint, #6f5f5a);
 }
-.nfc__series:focus-visible {
+.nfc__bars:focus-visible {
   outline: 2px solid var(--color-accent, #992a21);
   outline-offset: 4px;
 }
-.nfc__seriesSlot {
+.nfc__bar {
   flex: 1 1 0;
   min-width: 0;
   display: flex;
   align-items: flex-end;
   cursor: pointer;
 }
-.nfc__seriesBar {
+.nfc__bar > span {
   display: block;
   width: 100%;
-  border-radius: 2px 2px 0 0;
+  background: var(--color-ink-soft, #4b413e);
+}
+.nfc__bar:hover > span {
+  background: var(--color-ink, #2f2723);
+}
+.nfc__bar[data-dimmed] > span {
+  opacity: 0.3;
+}
+.nfc__bar[data-picked] > span {
   background: var(--color-accent, #992a21);
-  opacity: 0.7;
-}
-.nfc__seriesSlot[data-picked] .nfc__seriesBar {
   opacity: 1;
-}
-.nfc__seriesSlot[data-picked] {
-  background: color-mix(in srgb, var(--color-accent, #992a21) 10%, transparent);
 }
 .nfc__axis {
   display: flex;
   justify-content: space-between;
-  margin-top: 0.35rem;
-  padding-left: 2.25rem;
+  margin-top: 0.3rem;
+  padding-left: 2rem;
   font-size: var(--type-micro, 0.8125rem);
   color: var(--color-ink-faint, #6f5f5a);
 }
 
-/* A whole split into parts: one stacked bar and a key under it. The three
-   tones are the accent at three strengths, so the bar stays one family. */
-.nfc__split + .nfc__split {
-  margin-top: var(--space-md, 1.1rem);
-}
-.nfc__splitTitle {
-  margin: 0 0 0.4rem;
-  font-family: var(--font-ui, system-ui, sans-serif);
-  font-size: var(--type-small, 0.9375rem);
-  font-weight: 600;
-  color: var(--color-ink, #2f2723);
-}
-.nfc__stack {
-  display: flex;
-  height: 0.75rem;
-  gap: 2px;
-  border-radius: 999px;
-  overflow: hidden;
-  background: var(--color-rule, #e0cac3);
-}
-.nfc__stack > span {
-  display: block;
-  height: 100%;
-}
-.nfc__stack [data-tone='0'],
-.nfc__swatch[data-tone='0'] {
-  background: var(--color-accent, #992a21);
-}
-.nfc__stack [data-tone='1'],
-.nfc__swatch[data-tone='1'] {
-  background: color-mix(in srgb, var(--color-accent, #992a21) 55%, var(--color-paper-raised, #fdf7f4));
-}
-.nfc__stack [data-tone='2'],
-.nfc__swatch[data-tone='2'] {
-  background: var(--color-ink-faint, #6f5f5a);
-}
-.nfc__key {
-  list-style: none;
-  margin: 0.5rem 0 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 1.5rem;
-  font-family: var(--font-ui, system-ui, sans-serif);
-  font-size: var(--type-small, 0.9375rem);
-  color: var(--color-ink, #2f2723);
-}
-.nfc__key li {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-.nfc__swatch {
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 2px;
-  flex: none;
-}
-.nfc__keyLabel {
-  color: var(--color-ink-soft, #4b413e);
-}
-.nfc__pct {
-  color: var(--color-ink-faint, #6f5f5a);
-  font-size: var(--type-micro, 0.8125rem);
-}
-
-/* One card per tag: its taps, what followed, and its money, together. */
-.nfc__tags {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr));
-  gap: var(--space-md, 1.1rem);
-}
-.nfc__tag {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding: var(--space-md, 1rem) var(--space-md, 1.1rem);
-  border: 1px solid var(--color-rule, #e0cac3);
-  border-radius: var(--radius-md, 8px);
-  background: var(--color-paper-raised, #fdf7f4);
-  font-family: var(--font-ui, system-ui, sans-serif);
-}
-.nfc__tagHead {
+/* What is being looked at, and the way back out. */
+.nfc__scope {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0.25rem 0.75rem;
+  gap: 0.25rem 1.25rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--color-rule, #e0cac3);
 }
-.nfc__tagHead h3 {
-  margin: 0;
-  font-size: var(--type-h3, 1.35rem);
-}
-.nfc__tagHead p {
-  margin: 0;
-  font-size: var(--type-small, 0.9375rem);
-  color: var(--color-ink-soft, #4b413e);
-}
-.nfc__tagHead strong {
-  color: var(--color-ink, #2f2723);
-}
-.nfc__steps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0.6rem;
-}
-.nfc__stepLine {
+.nfc__scopeNav {
   display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
-  font-size: var(--type-small, 0.9375rem);
-  color: var(--color-ink, #2f2723);
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
 }
-.nfc__meter {
-  display: block;
-  height: 6px;
-  margin-top: 0.3rem;
-  border-radius: 999px;
-  background: var(--color-rule, #e0cac3);
-  overflow: hidden;
-}
-.nfc__meter > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--color-accent, #992a21);
-}
-.nfc__tagMoney {
+
+/* The headline figures: numbers in a row, no boxes. */
+.nfc__figures {
   display: flex;
-  justify-content: space-between;
-  margin: 0;
-  padding-top: 0.6rem;
-  border-top: 1px solid var(--color-rule, #e0cac3);
-  font-size: var(--type-small, 0.9375rem);
-  color: var(--color-ink-soft, #4b413e);
+  flex-wrap: wrap;
+  gap: 1rem 2.5rem;
+  margin: var(--space-md, 1rem) 0 0;
 }
-.nfc__tagMoney strong {
-  color: var(--color-ink, #2f2723);
-}
-.nfc__more {
-  margin-top: auto;
+.nfc__figure dt {
+  font-family: var(--font-ui, system-ui, sans-serif);
   font-size: var(--type-micro, 0.8125rem);
   color: var(--color-ink-faint, #6f5f5a);
 }
-.nfc__more summary {
-  cursor: pointer;
-  width: fit-content;
+.nfc__figure dd {
+  margin: 0;
 }
-.nfc__more dl {
+.nfc__value {
+  display: block;
+  font-family: var(--font-display, 'EB Garamond', Georgia, serif);
+  font-size: 2rem;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink, #2f2723);
+}
+
+/* Small ruled tables, two side by side where there is room. */
+.nfc__pair {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.25rem 1.25rem;
-  margin: 0.5rem 0 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  gap: var(--space-md, 1rem) var(--space-lg, 2rem);
+  margin-top: var(--space-md, 1.1rem);
 }
-.nfc__more dl > div {
+.nfc__table,
+.nfc__steps {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-ui, system-ui, sans-serif);
+  font-size: var(--type-small, 0.9375rem);
+  font-variant-numeric: tabular-nums;
+}
+.nfc__table caption {
+  padding-bottom: 0.25rem;
+  text-align: left;
+  font-weight: 600;
+  color: var(--color-ink, #2f2723);
+}
+.nfc__table th,
+.nfc__table td,
+.nfc__steps th,
+.nfc__steps td {
+  padding: 0.3rem 0;
+  border-top: 1px solid var(--color-rule, #e0cac3);
+  text-align: right;
+  white-space: nowrap;
+}
+.nfc__table th,
+.nfc__steps th {
+  text-align: left;
+  font-weight: 400;
+  color: var(--color-ink-soft, #4b413e);
+  white-space: normal;
+}
+.nfc__table td + td,
+.nfc__steps td + td {
+  padding-left: 1rem;
+}
+.nfc__share {
+  width: 1%;
+  color: var(--color-ink-faint, #6f5f5a);
+}
+.nfc__share .nfc__detail {
+  display: inline;
+}
+
+/* One entry per tag, separated by rules rather than boxed. */
+.nfc__tags {
+  list-style: none;
+  margin: var(--space-sm, 0.75rem) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+  gap: 0 var(--space-lg, 2rem);
+}
+.nfc__tag {
+  padding: var(--space-sm, 0.8rem) 0 var(--space-md, 1rem);
+  border-top: 2px solid var(--color-ink, #2f2723);
+}
+.nfc__tagHead {
   display: flex;
   justify-content: space-between;
-  gap: 0.5rem;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin-bottom: 0.4rem;
 }
-.nfc__more dt {
-  color: var(--color-ink-soft, #4b413e);
-}
-.nfc__more dd {
+.nfc__tagHead h3 {
   margin: 0;
-  color: var(--color-ink, #2f2723);
+  font-size: 1.2rem;
+}
+.nfc__tagHead p {
+  margin: 0;
+  text-align: right;
+  font-family: var(--font-ui, system-ui, sans-serif);
+  font-size: var(--type-small, 0.9375rem);
+  color: var(--color-ink-soft, #4b413e);
+  font-variant-numeric: tabular-nums;
+}
+.nfc__tag > .nfc__detail {
+  margin-top: 0.4rem;
 }
