@@ -8,6 +8,9 @@ import {
   type BookstoreStats,
   type ProductStats,
 } from '@spsm/shared';
+import { NFC_PATHS, NFC_PATH_LABELS, NFC_SLUGS, nfcPercent } from '@spsm/shared';
+import { useScreenGrants } from '@/lib/screenGrants';
+import type { NfcFigures } from '@/features/nfc/data';
 import { money } from './money';
 
 /**
@@ -170,6 +173,121 @@ export function StaffMetrics() {
 
       {load.kind === 'ready' && load.stats && (
         <Report stats={load.stats} names={load.names} skus={load.skus} period={period} />
+      )}
+
+      <BookstoreTag
+        period={period}
+        shopOrders={load.kind === 'ready' && load.stats ? load.stats.totals.orders : null}
+      />
+    </div>
+  );
+}
+
+/**
+ * The bookstore's NFC tag, for the same period as everything above it.
+ *
+ * Drawn only for somebody who also holds the NFC grant, and the money only
+ * with Finance as well, because those are what `firestore.rules` serves for
+ * `nfcStats` and `nfcRevenue`. A bookstore volunteer without them sees the
+ * drawer exactly as before, with nothing saying a section is missing — the
+ * convention the finance screen set.
+ *
+ * Read on its own rather than folded into `readStats`, so a refused or failed
+ * read here never takes the shop's own figures down with it.
+ */
+function BookstoreTag({ period, shopOrders }: { period: Period; shopOrders: number | null }) {
+  const { ready, canAdmin } = useScreenGrants();
+  const allowed = ready && canAdmin('nfc');
+  const withRevenue = allowed && canAdmin('finance');
+  const [figures, setFigures] = useState<NfcFigures | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!allowed) return;
+    let cancelled = false;
+    setFigures(null);
+    setFailed(false);
+    void import('@/features/nfc/data')
+      .then(({ readNfcDoc }) => readNfcDoc(`${period.kind}-${period.key}`, withRevenue))
+      .then((read) => {
+        if (!cancelled) setFigures(read);
+      })
+      .catch((cause) => {
+        console.error('[bookstore] could not read the NFC figures', cause);
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [allowed, withRevenue, period.kind, period.key]);
+
+  if (!allowed) return null;
+
+  return (
+    <section className="bknfc">
+      <h3 className="bktable__title">From the bookstore’s NFC tag</h3>
+      <p className="bktable__hint">
+        People who tapped the bookstore tag {period.label.toLowerCase()}, and what they did next.
+      </p>
+
+      {failed && <p className="bktable__empty">The tag figures could not be read.</p>}
+      {!failed && !figures && <p className="note">Reading…</p>}
+      {figures && <BookstoreTagFigures figures={figures} shopOrders={shopOrders} />}
+    </section>
+  );
+}
+
+function BookstoreTagFigures({ figures, shopOrders }: { figures: NfcFigures; shopOrders: number | null }) {
+  const tag = figures.bySlug.bookstore;
+  const ofTaps = (part: number) => {
+    const value = nfcPercent(part, tag.scans);
+    return value === null ? 'after a tap' : `${value}% of taps`;
+  };
+  const opened = NFC_PATHS.filter((path) => tag.path[path] > 0)
+    .map((path) => `${NFC_PATH_LABELS[path]} ${tag.path[path]}`)
+    .join(', ');
+  const revenue = figures.revenue?.bookstore ?? null;
+  // Bookstore orders that began on any tag — somebody who tapped Give and
+  // wandered into the shop still came in through a tag.
+  const anyTag = figures.revenue
+    ? NFC_SLUGS.reduce((sum, slug) => sum + figures.revenue![slug].source.bookstore.cents, 0)
+    : null;
+  const anyTagCount = figures.revenue
+    ? NFC_SLUGS.reduce((sum, slug) => sum + figures.revenue![slug].source.bookstore.count, 0)
+    : 0;
+
+  if (tag.scans === 0 && !anyTag) {
+    return <p className="bktable__empty">Nobody tapped the bookstore tag.</p>;
+  }
+
+  return (
+    <div className="bkstats__tiles bknfc__tiles">
+      <Tile label="Taps" value={String(tag.scans)} note={opened || 'none'} />
+      <Tile label="Added to basket" value={String(tag.actions.cartAdd)} note={ofTaps(tag.actions.cartAdd)} />
+      <Tile
+        label="Started checkout"
+        value={String(tag.actions.checkoutStart)}
+        note={ofTaps(tag.actions.checkoutStart)}
+      />
+      <Tile
+        label="Paid"
+        value={String(tag.actions.paid)}
+        note={
+          shopOrders && shopOrders > 0
+            ? `of the shop’s ${shopOrders} ${shopOrders === 1 ? 'order' : 'orders'}`
+            : ofTaps(tag.actions.paid)
+        }
+      />
+      {revenue && (
+        <Tile
+          label="Taken after a tap"
+          value={money(revenue.source.bookstore.cents)}
+          note={
+            anyTag !== null && anyTag > revenue.source.bookstore.cents
+              ? `${money(anyTag)} from ${anyTagCount} ${anyTagCount === 1 ? 'order' : 'orders'} after any tag`
+              : `${revenue.source.bookstore.count} ${revenue.source.bookstore.count === 1 ? 'order' : 'orders'}`
+          }
+        />
       )}
     </div>
   );

@@ -1,4 +1,4 @@
-import { collection, documentId, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
+import { collection, doc, documentId, getDoc, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
 import {
   COLLECTIONS,
   PARISH_TIME_ZONE,
@@ -151,5 +151,22 @@ export async function readNfcPeriod(days: number, withRevenue: boolean): Promise
     firstDay,
     stats: Object.fromEntries(stats),
     revenue: money ? Object.fromEntries(money) : null,
+  };
+}
+
+/**
+ * One day's or one month's figures, for a screen that shows a single period —
+ * the bookstore's metrics drawer, which already has its own period picker.
+ * Two `get`s rather than a range: one document each, and the money only when
+ * the reader holds Finance, for the reason at the top of this file.
+ */
+export async function readNfcDoc(id: string, withRevenue: boolean): Promise<NfcFigures> {
+  const [stats, money] = await Promise.all([
+    getDoc(doc(db(), COLLECTIONS.nfcStats, id)),
+    withRevenue ? getDoc(doc(db(), COLLECTIONS.nfcRevenue, id)) : Promise.resolve(null),
+  ]);
+  return {
+    bySlug: sumNfcStats(stats.exists() ? [stats.data()] : []),
+    revenue: money ? sumNfcRevenue(money.exists() ? [money.data()] : []) : null,
   };
 }

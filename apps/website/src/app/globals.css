@@ -26253,6 +26253,22 @@ body.is-editing:has(.inspector-col.is-dragging) {
   color: var(--color-ink-faint, #6f5f5a);
 }
 
+/* The bookstore tag's figures, under the shop's own. A rule rather than a
+   panel, so it reads as part of this report and not a second one. */
+.bknfc {
+  margin-top: var(--space-xl, 2.5rem);
+  padding-top: var(--space-lg, 1.6rem);
+  border-top: 1px solid var(--color-rule, #e4dbd2);
+}
+
+.bknfc .bktable__hint {
+  margin-bottom: var(--space-md, 1rem);
+}
+
+.bknfc__tiles {
+  margin-bottom: 0;
+}
+
 .bkstats__grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
