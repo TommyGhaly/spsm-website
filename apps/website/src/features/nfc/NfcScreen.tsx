@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import {
   NFC_ACTION_LABELS,
   NFC_FUNNELS,
@@ -12,8 +12,8 @@ import {
   NFC_SLUG_LABELS,
   nfcPercent,
   summarizeNfcStats,
-  type NfcPath,
   type NfcSlug,
+  type NfcSlugCounts,
   type NfcSlugRevenue,
 } from '@spsm/shared';
 import { PageBody } from '@/components/PageBody';
@@ -138,16 +138,22 @@ function NfcBody({ withRevenue }: { withRevenue: boolean }) {
   return (
     <div className="fin">
       <div className="fin__bar">
-        <label className="fin__monthPick">
-          <span>Period</span>
-          <select value={days} onChange={(event) => setDays(Number(event.target.value))}>
-            {NFC_RANGES.map((range) => (
-              <option key={range.days} value={range.days}>
-                {range.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        {/* Four periods, so all four are on show: one tap to switch, and the
+            current one is visible without opening anything. */}
+        <div className="nfc__periods" role="radiogroup" aria-label="Period">
+          {NFC_RANGES.map((range) => (
+            <button
+              key={range.days}
+              type="button"
+              role="radio"
+              aria-checked={range.days === days}
+              className="nfc__period"
+              onClick={() => setDays(range.days)}
+            >
+              {range.label}
+            </button>
+          ))}
+        </div>
         <button type="button" className="fin__refresh" onClick={() => void read()} disabled={load.kind === 'loading'}>
           {load.kind === 'loading' ? 'Reading…' : 'Refresh'}
         </button>
@@ -164,153 +170,118 @@ function NfcBody({ withRevenue }: { withRevenue: boolean }) {
   );
 }
 
+/**
+ * The report, top to bottom in the order the questions get asked: how many
+ * taps and is it working (headline), when (the chart), how phones opened them,
+ * then each tag on its own card with everything about it in one place — its
+ * taps, what people did next and, for Finance, what it brought in — so nobody
+ * has to read a row in one table against a row in another.
+ */
 function Report({ reading, rangeLabel }: { reading: NfcReading; rangeLabel: string }) {
   const summary = summarizeNfcStats(reading.bySlug);
+  const period = rangeLabel.toLowerCase();
 
   if (summary.scans === 0) {
     return (
       <p className="fin__empty">
-        Nobody has tapped a tag in this period yet — or the tags have not been tapped since the
-        counting began. Taps are counted from the App Clip, the SPSM Connect app and the website alike.
+        No tags were tapped in the {period}. Taps are counted from the App Clip, the SPSM Connect
+        app and the website alike, so a tap from any phone would show here.
       </p>
     );
   }
 
-  const busiest = Math.max(1, ...reading.series.map((point) => point.scans));
   const top = summary.ranked[0];
+  const peak = reading.series.reduce((best, point) => (point.scans > best.scans ? point : best), reading.series[0]!);
+  const byMonth = reading.series[0]?.id.startsWith('month-') ?? false;
+  // Visits that reached the first step drawn under their own tag — the one
+  // number that says whether a tap leads anywhere.
+  const engaged = summary.ranked.reduce((sum, { slug, counts }) => {
+    const first = NFC_FUNNELS[slug][0];
+    return sum + (first ? counts.actions[first] : 0);
+  }, 0);
+  const revenueTotal = reading.revenue
+    ? NFC_SLUGS.reduce((sum, slug) => sum + reading.revenue![slug].cents, 0)
+    : null;
+  const untapped = NFC_SLUGS.filter((slug) => reading.bySlug[slug].scans === 0);
 
   return (
     <>
-      <section className="fin__section">
-        <h2 className="fin__h2">Taps — {rangeLabel.toLowerCase()}</h2>
-        <p className="fin__lede">
-          Every tap on a church tag, by how the phone opened it.
-          {top && ` ${NFC_SLUG_LABELS[top.slug]} is the most tapped.`}
-        </p>
+      <section className="fin__section nfc__first">
         <div className="fin__tiles">
-          <Count label="All taps" value={summary.scans} strong />
-          {NFC_PATHS.map((path) => (
-            <Count
-              key={path}
-              label={NFC_PATH_LABELS[path]}
-              value={summary.path[path]}
-              note={share(summary.path[path], summary.scans)}
+          <Tile label={`Taps, ${period}`} value={count(summary.scans)} strong />
+          {top && (
+            <Tile
+              label="Most tapped tag"
+              value={NFC_SLUG_LABELS[top.slug]}
+              note={`${count(top.counts.scans)} ${plural(top.counts.scans, 'tap')} · ${share(top.counts.scans, summary.scans)}`}
             />
-          ))}
+          )}
+          <Tile
+            label={byMonth ? 'Busiest month' : 'Busiest day'}
+            value={seriesLabel(peak.id)}
+            note={`${count(peak.scans)} ${plural(peak.scans, 'tap')}`}
+          />
+          <Tile
+            label="Went on to a next step"
+            value={share(engaged, summary.scans) ?? '—'}
+            note={`${count(engaged)} of ${count(summary.scans)} taps`}
+          />
+          {revenueTotal !== null && <Tile label="Money from taps" value={money(revenueTotal)} />}
         </div>
-        <div className="fin__tiles nfc__platforms">
-          {NFC_PLATFORMS.map((platform) => (
-            <Count
-              key={platform}
-              label={NFC_PLATFORM_LABELS[platform]}
-              value={summary.platform[platform]}
-              note={share(summary.platform[platform], summary.scans)}
-            />
-          ))}
-        </div>
-
-        <div className="nfc__series" role="img" aria-label={`Taps over ${rangeLabel.toLowerCase()}`}>
-          {reading.series.map((point) => (
-            <span
-              key={point.id}
-              className="nfc__seriesBar"
-              style={{ height: `${Math.max(point.scans > 0 ? 4 : 1, (point.scans / busiest) * 100)}%` }}
-              title={`${seriesLabel(point.id)}: ${point.scans} ${point.scans === 1 ? 'tap' : 'taps'}`}
-            />
-          ))}
-        </div>
-        <p className="fin__foot">
-          {reading.series[0]?.id.startsWith('month-') ? 'One bar a month.' : 'One bar a day.'}{' '}
-          Hover a bar for its count.
-        </p>
       </section>
 
       <section className="fin__section">
-        <h2 className="fin__h2">Most tapped</h2>
-        <p className="fin__lede">Busiest first. The bar is each tag’s share of every tap.</p>
-        <div className="nfc__scroll">
-          <table className="fin__table">
-            <thead>
-              <tr>
-                <th scope="col">Tag</th>
-                <th scope="col">Taps</th>
-                {NFC_PATHS.map((path) => (
-                  <th key={path} scope="col">
-                    {NFC_PATH_LABELS[path]}
-                  </th>
-                ))}
-                {NFC_PLATFORMS.map((platform) => (
-                  <th key={platform} scope="col">
-                    {NFC_PLATFORM_LABELS[platform]}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {summary.ranked.map(({ slug, counts }) => (
-                <tr key={slug}>
-                  <th scope="row">
-                    {NFC_SLUG_LABELS[slug]}
-                    <span className="nfc__share" aria-hidden="true">
-                      <span style={{ width: `${(counts.scans / summary.scans) * 100}%` }} />
-                    </span>
-                  </th>
-                  <td className="fin__num">{counts.scans}</td>
-                  {NFC_PATHS.map((path) => (
-                    <td key={path} className="fin__num">
-                      {counts.path[path]}
-                    </td>
-                  ))}
-                  {NFC_PLATFORMS.map((platform) => (
-                    <td key={platform} className="fin__num">
-                      {counts.platform[platform]}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {summary.ranked.length < NFC_SLUGS.length && (
-          <p className="fin__foot">
-            Not tapped in this period:{' '}
-            {NFC_SLUGS.filter((slug) => reading.bySlug[slug].scans === 0)
-              .map((slug) => NFC_SLUG_LABELS[slug])
-              .join(', ')}
-            .
-          </p>
-        )}
-      </section>
-
-      <section className="fin__section">
-        <h2 className="fin__h2">What people did next</h2>
+        <h2 className="fin__h2">Taps over time</h2>
         <p className="fin__lede">
-          Of the people who tapped each tag, how many went on to each step — counted once per tap,
-          however many times they did it.
+          {byMonth ? 'One bar a month.' : 'One bar a day.'} Point at or tap a bar to see its count.
         </p>
-        <ul className="fin__seasons">
+        <Series series={reading.series} peak={peak.scans} rangeLabel={period} />
+      </section>
+
+      <section className="fin__section">
+        <h2 className="fin__h2">How the taps opened</h2>
+        <p className="fin__lede">
+          Whether the phone showed the App Clip, opened the SPSM Connect app or went to the website,
+          and what kind of phone it was.
+        </p>
+        <Split
+          title="Opened in"
+          parts={NFC_PATHS.map((path) => ({ key: path, label: NFC_PATH_LABELS[path], value: summary.path[path] }))}
+          total={summary.scans}
+        />
+        <Split
+          title="Phone"
+          parts={NFC_PLATFORMS.map((platform) => ({
+            key: platform,
+            label: NFC_PLATFORM_LABELS[platform],
+            value: summary.platform[platform],
+          }))}
+          total={summary.scans}
+        />
+      </section>
+
+      <section className="fin__section">
+        <h2 className="fin__h2">Each tag</h2>
+        <p className="fin__lede">
+          Busiest first. Under each tag, how many of the people who tapped it went on to each step —
+          counted once per tap, however many times they did it.
+        </p>
+        <ul className="nfc__tags">
           {summary.ranked.map(({ slug, counts }) => (
-            <li key={slug} className="fin__season">
-              <div className="fin__seasonHead">
-                <h3>{NFC_SLUG_LABELS[slug]}</h3>
-                <p>
-                  {counts.scans} {counts.scans === 1 ? 'tap' : 'taps'}
-                </p>
-              </div>
-              <dl className="fin__ledger">
-                {NFC_FUNNELS[slug].map((action) => (
-                  <div key={action} className="fin__line">
-                    <dt>{NFC_ACTION_LABELS[action]}</dt>
-                    <dd>
-                      {counts.actions[action]}
-                      <span className="fin__sub"> {share(counts.actions[action], counts.scans) ?? ''}</span>
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </li>
+            <TagCard
+              key={slug}
+              slug={slug}
+              counts={counts}
+              total={summary.scans}
+              revenue={reading.revenue ? reading.revenue[slug] : null}
+            />
           ))}
         </ul>
+        {untapped.length > 0 && (
+          <p className="fin__foot">
+            Not tapped in the {period}: {untapped.map((slug) => NFC_SLUG_LABELS[slug]).join(', ')}.
+          </p>
+        )}
         <p className="fin__foot">
           Sending a form and paying are recorded by the church’s server when they happen, not
           reported by the phone. Gifts are made on Tithe.ly, so the giving tag can only show that
@@ -318,69 +289,231 @@ function Report({ reading, rangeLabel }: { reading: NfcReading; rangeLabel: stri
         </p>
       </section>
 
-      {reading.revenue && <Revenue revenue={reading.revenue} rangeLabel={rangeLabel} />}
+      {reading.revenue && <Revenue revenue={reading.revenue} period={period} />}
     </>
   );
 }
 
-function Revenue({ revenue, rangeLabel }: { revenue: Record<NfcSlug, NfcSlugRevenue>; rangeLabel: string }) {
-  const rows = NFC_SLUGS.map((slug) => ({ slug, money: revenue[slug] }))
-    .filter((row) => row.money.cents > 0)
-    .sort((a, b) => b.money.cents - a.money.cents);
-  const total = rows.reduce((sum, row) => sum + row.money.cents, 0);
-  const byPath = NFC_PATHS.reduce(
-    (into, path) => ({ ...into, [path]: rows.reduce((sum, row) => sum + row.money.path[path], 0) }),
-    {} as Record<NfcPath, number>,
+/**
+ * Taps over the period. One tab stop for the whole chart, not one per bar —
+ * ninety bars would be ninety tabs — with the arrow keys moving along it and
+ * the readout above saying which bar is picked.
+ */
+function Series({ series, peak, rangeLabel }: { series: NfcReading['series']; peak: number; rangeLabel: string }) {
+  const [picked, setPicked] = useState<number | null>(null);
+  const busiest = Math.max(1, peak);
+  const shown = picked === null ? null : series[picked];
+  const total = series.reduce((sum, point) => sum + point.scans, 0);
+  const middle = series[Math.floor((series.length - 1) / 2)];
+
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const last = series.length - 1;
+    const at = picked ?? last;
+    const next =
+      event.key === 'ArrowLeft' ? Math.max(0, at - 1)
+      : event.key === 'ArrowRight' ? Math.min(last, at + 1)
+      : event.key === 'Home' ? 0
+      : event.key === 'End' ? last
+      : null;
+    if (next === null) return;
+    event.preventDefault();
+    setPicked(next);
+  }
+
+  return (
+    <div className="nfc__chart">
+      <p className="nfc__readout" aria-live="polite">
+        {shown ? (
+          <>
+            <strong>{seriesLabel(shown.id)}</strong> · {count(shown.scans)} {plural(shown.scans, 'tap')}
+          </>
+        ) : (
+          <>
+            <strong>{count(total)}</strong> {plural(total, 'tap')} in the {rangeLabel} · busiest{' '}
+            {count(peak)}
+          </>
+        )}
+      </p>
+      <div className="nfc__plot">
+        <span className="nfc__axisMax" aria-hidden="true">
+          {count(peak)}
+        </span>
+        <div
+          className="nfc__series"
+          role="group"
+          aria-label={`Taps over the ${rangeLabel}. Use the arrow keys to move between bars.`}
+          tabIndex={0}
+          onKeyDown={onKeyDown}
+          onMouseLeave={() => setPicked(null)}
+          onBlur={() => setPicked(null)}
+        >
+          {series.map((point, index) => (
+            <span
+              key={point.id}
+              className="nfc__seriesSlot"
+              data-picked={index === picked || undefined}
+              onPointerEnter={() => setPicked(index)}
+              onClick={() => setPicked(index)}
+            >
+              <span
+                className="nfc__seriesBar"
+                style={{ height: `${point.scans > 0 ? Math.max(4, (point.scans / busiest) * 100) : 0}%` }}
+              />
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="nfc__axis" aria-hidden="true">
+        <span>{series[0] ? seriesLabel(series[0].id) : ''}</span>
+        {series.length > 2 && middle && <span>{seriesLabel(middle.id)}</span>}
+        <span>{series.length > 1 ? seriesLabel(series[series.length - 1]!.id) : ''}</span>
+      </div>
+    </div>
   );
+}
+
+/** One whole split into its parts, as a single stacked bar with a key under it. */
+function Split({
+  title,
+  parts,
+  total,
+}: {
+  title: string;
+  parts: { key: string; label: string; value: number }[];
+  total: number;
+}) {
+  return (
+    <div className="nfc__split">
+      <h3 className="nfc__splitTitle">{title}</h3>
+      <div className="nfc__stack" aria-hidden="true">
+        {parts.map((part, index) =>
+          part.value > 0 ? (
+            <span key={part.key} data-tone={index} style={{ width: `${(part.value / total) * 100}%` }} />
+          ) : null,
+        )}
+      </div>
+      <ul className="nfc__key">
+        {parts.map((part, index) => (
+          <li key={part.key}>
+            <span className="nfc__swatch" data-tone={index} aria-hidden="true" />
+            <span className="nfc__keyLabel">{part.label}</span>
+            <span className="fin__num">
+              {count(part.value)} <span className="nfc__pct">{share(part.value, total) ?? '0%'}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function TagCard({
+  slug,
+  counts,
+  total,
+  revenue,
+}: {
+  slug: NfcSlug;
+  counts: NfcSlugCounts;
+  total: number;
+  revenue: NfcSlugRevenue | null;
+}) {
+  return (
+    <li className="nfc__tag">
+      <div className="nfc__tagHead">
+        <h3>{NFC_SLUG_LABELS[slug]}</h3>
+        <p className="fin__num">
+          <strong>{count(counts.scans)}</strong> {plural(counts.scans, 'tap')}
+          <span className="nfc__pct"> · {share(counts.scans, total)} of all</span>
+        </p>
+      </div>
+
+      <ol className="nfc__steps">
+        {NFC_FUNNELS[slug].map((action) => {
+          const reached = counts.actions[action];
+          const percent = nfcPercent(reached, counts.scans) ?? 0;
+          return (
+            <li key={action} className="nfc__step">
+              <div className="nfc__stepLine">
+                <span>{NFC_ACTION_LABELS[action]}</span>
+                <span className="fin__num">
+                  {count(reached)} <span className="nfc__pct">{percent}%</span>
+                </span>
+              </div>
+              <span className="nfc__meter" aria-hidden="true">
+                <span style={{ width: `${Math.min(100, percent)}%` }} />
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+
+      {revenue && revenue.cents > 0 && (
+        <p className="nfc__tagMoney">
+          <span>
+            {count(revenue.count)} {plural(revenue.count, 'purchase')}
+          </span>
+          <strong className="fin__num">{money(revenue.cents)}</strong>
+        </p>
+      )}
+
+      <details className="nfc__more">
+        <summary>How these taps opened</summary>
+        <dl>
+          {NFC_PATHS.map((path) => (
+            <div key={path}>
+              <dt>{NFC_PATH_LABELS[path]}</dt>
+              <dd className="fin__num">{count(counts.path[path])}</dd>
+            </div>
+          ))}
+          {NFC_PLATFORMS.map((platform) => (
+            <div key={platform}>
+              <dt>{NFC_PLATFORM_LABELS[platform]}</dt>
+              <dd className="fin__num">{count(counts.platform[platform])}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+    </li>
+  );
+}
+
+/** Totals only: the per-tag figures are already on each tag's card. */
+function Revenue({ revenue, period }: { revenue: Record<NfcSlug, NfcSlugRevenue>; period: string }) {
+  const slices = NFC_SLUGS.map((slug) => revenue[slug]);
+  const total = slices.reduce((sum, row) => sum + row.cents, 0);
+  const purchases = slices.reduce((sum, row) => sum + row.count, 0);
+  const bookstore = slices.reduce((sum, row) => sum + row.source.bookstore.cents, 0);
+  const forms = slices.reduce((sum, row) => sum + row.source.forms.cents, 0);
+  const byPath = NFC_PATHS.map((path) => ({
+    key: path,
+    label: NFC_PATH_LABELS[path],
+    value: slices.reduce((sum, row) => sum + row.path[path], 0),
+  }));
 
   return (
     <section className="fin__section">
-      <h2 className="fin__h2">Money from taps — {rangeLabel.toLowerCase()}</h2>
+      <h2 className="fin__h2">Money from taps</h2>
       <p className="fin__lede">
         Bookstore orders and paid forms that began with a tap, credited to the tag that was tapped —
         including a purchase made later in the same visit under a different tag.
       </p>
       {total === 0 ? (
-        <p className="fin__empty">Nothing bought after a tap in this period.</p>
+        <p className="fin__empty">Nothing was bought after a tap in the {period}.</p>
       ) : (
-        <>
-          <div className="fin__tiles">
-            <div className="fin__tile fin__tile--strong">
-              <span className="fin__tileLabel">From taps</span>
-              <span className="fin__tileValue">{money(total)}</span>
-            </div>
-            {NFC_PATHS.map((path) => (
-              <div key={path} className="fin__tile">
-                <span className="fin__tileLabel">{NFC_PATH_LABELS[path]}</span>
-                <span className="fin__tileValue">{money(byPath[path])}</span>
-              </div>
-            ))}
-          </div>
-          <div className="nfc__scroll">
-            <table className="fin__table">
-              <thead>
-                <tr>
-                  <th scope="col">Tag</th>
-                  <th scope="col">Purchases</th>
-                  <th scope="col">Bookstore</th>
-                  <th scope="col">Forms</th>
-                  <th scope="col">Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map(({ slug, money: row }) => (
-                  <tr key={slug}>
-                    <th scope="row">{NFC_SLUG_LABELS[slug]}</th>
-                    <td className="fin__num">{row.count}</td>
-                    <td className="fin__num">{money(row.source.bookstore.cents)}</td>
-                    <td className="fin__num">{money(row.source.forms.cents)}</td>
-                    <td className="fin__num">{money(row.cents)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
+        <div className="fin__tiles">
+          <Tile
+            label="From taps"
+            value={money(total)}
+            note={`${count(purchases)} ${plural(purchases, 'purchase')}`}
+            strong
+          />
+          <Tile label="Bookstore" value={money(bookstore)} />
+          <Tile label="Forms" value={money(forms)} />
+          {byPath.map((part) => (
+            <Tile key={part.key} label={`Via ${part.label}`} value={money(part.value)} />
+          ))}
+        </div>
       )}
       <p className="fin__foot">
         What Square charged, sales tax and postage included, before any refund — refunds are netted
@@ -390,14 +523,22 @@ function Revenue({ revenue, rangeLabel }: { revenue: Record<NfcSlug, NfcSlugReve
   );
 }
 
-function Count({ label, value, note, strong }: { label: string; value: number; note?: string | null | undefined; strong?: boolean }) {
+function Tile({ label, value, note, strong }: { label: string; value: string; note?: string | null | undefined; strong?: boolean }) {
   return (
     <div className={strong ? 'fin__tile fin__tile--strong' : 'fin__tile'}>
       <span className="fin__tileLabel">{label}</span>
-      <span className="fin__tileValue">{value.toLocaleString('en-US')}</span>
+      <span className="fin__tileValue">{value}</span>
       {note && <span className="fin__sub">{note}</span>}
     </div>
   );
+}
+
+function count(value: number): string {
+  return value.toLocaleString('en-US');
+}
+
+function plural(value: number, word: string): string {
+  return value === 1 ? word : `${word}s`;
 }
 
 function share(part: number, whole: number): string | null {

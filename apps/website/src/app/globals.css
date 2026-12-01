@@ -42614,51 +42614,282 @@ body.is-camp-dragging {
  * side in the same menu should read as one family. These are only the parts
  * a report of counts needs and a report of money did not.
  * ------------------------------------------------------------------------- */
-.nfc__platforms {
-  margin-top: var(--space-sm, 0.75rem);
+/* Period picker: all four periods on show, the current one filled. */
+.nfc__periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
 }
-/* Taps over the period: one bar per day (or month), drawn with divs because
-   it is a shape to glance at, not a chart to read values off — the hover
-   title carries the count. */
+.nfc__period {
+  font-family: var(--font-ui, system-ui, sans-serif);
+  font-size: var(--type-micro, 0.8125rem);
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--color-rule, #e0cac3);
+  border-radius: 999px;
+  background: var(--color-paper-raised, #fdf7f4);
+  color: var(--color-ink-soft, #4b413e);
+  cursor: pointer;
+}
+.nfc__period:hover {
+  border-color: var(--color-ink-faint, #6f5f5a);
+  color: var(--color-ink, #2f2723);
+}
+.nfc__period[aria-checked='true'] {
+  border-color: var(--color-accent, #992a21);
+  background: var(--color-accent, #992a21);
+  color: #fff;
+}
+.nfc__first {
+  margin-top: var(--space-lg, 1.5rem);
+}
+/* Two headline tiles a row on a phone rather than five stacked. */
+.nfc__first .fin__tiles {
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+}
+
+/* Taps over the period. Divs rather than a chart library: it is one series,
+   and the readout line above carries the exact figure for the picked bar. */
+.nfc__chart {
+  font-family: var(--font-ui, system-ui, sans-serif);
+}
+.nfc__readout {
+  margin: 0 0 0.5rem;
+  min-height: 1.4em;
+  font-size: var(--type-small, 0.9375rem);
+  color: var(--color-ink-soft, #4b413e);
+  font-variant-numeric: tabular-nums;
+}
+.nfc__readout strong {
+  color: var(--color-ink, #2f2723);
+}
+.nfc__plot {
+  position: relative;
+  padding-left: 2.25rem;
+}
+.nfc__axisMax {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2rem;
+  text-align: right;
+  font-size: var(--type-micro, 0.8125rem);
+  color: var(--color-ink-faint, #6f5f5a);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
 .nfc__series {
   display: flex;
-  align-items: flex-end;
+  align-items: stretch;
   gap: 2px;
-  height: 5rem;
-  margin-top: var(--space-md, 1.1rem);
+  height: 8rem;
   padding-bottom: 1px;
   border-bottom: 1px solid var(--color-rule, #e0cac3);
+  /* A faint line at the top: the busiest bar reaches it, and the figure
+     beside it says what that is. */
+  background: linear-gradient(var(--color-rule, #e0cac3), var(--color-rule, #e0cac3)) top / 100% 1px no-repeat;
+  border-radius: 2px;
 }
-.nfc__seriesBar {
+.nfc__series:focus-visible {
+  outline: 2px solid var(--color-accent, #992a21);
+  outline-offset: 4px;
+}
+.nfc__seriesSlot {
   flex: 1 1 0;
   min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  cursor: pointer;
+}
+.nfc__seriesBar {
+  display: block;
+  width: 100%;
   border-radius: 2px 2px 0 0;
   background: var(--color-accent, #992a21);
-  opacity: 0.8;
+  opacity: 0.7;
 }
-.nfc__seriesBar:hover {
+.nfc__seriesSlot[data-picked] .nfc__seriesBar {
   opacity: 1;
 }
-/* Eight columns do not fit a phone; the table scrolls inside its own box
-   rather than pushing the page sideways. */
-.nfc__scroll {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
+.nfc__seriesSlot[data-picked] {
+  background: color-mix(in srgb, var(--color-accent, #992a21) 10%, transparent);
 }
-.nfc__scroll .fin__table {
-  min-width: 36rem;
+.nfc__axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.35rem;
+  padding-left: 2.25rem;
+  font-size: var(--type-micro, 0.8125rem);
+  color: var(--color-ink-faint, #6f5f5a);
 }
-/* Each tag's share of every tap, under its name. */
-.nfc__share {
+
+/* A whole split into parts: one stacked bar and a key under it. The three
+   tones are the accent at three strengths, so the bar stays one family. */
+.nfc__split + .nfc__split {
+  margin-top: var(--space-md, 1.1rem);
+}
+.nfc__splitTitle {
+  margin: 0 0 0.4rem;
+  font-family: var(--font-ui, system-ui, sans-serif);
+  font-size: var(--type-small, 0.9375rem);
+  font-weight: 600;
+  color: var(--color-ink, #2f2723);
+}
+.nfc__stack {
+  display: flex;
+  height: 0.75rem;
+  gap: 2px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--color-rule, #e0cac3);
+}
+.nfc__stack > span {
   display: block;
-  height: 3px;
-  margin-top: 0.3rem;
+  height: 100%;
+}
+.nfc__stack [data-tone='0'],
+.nfc__swatch[data-tone='0'] {
+  background: var(--color-accent, #992a21);
+}
+.nfc__stack [data-tone='1'],
+.nfc__swatch[data-tone='1'] {
+  background: color-mix(in srgb, var(--color-accent, #992a21) 55%, var(--color-paper-raised, #fdf7f4));
+}
+.nfc__stack [data-tone='2'],
+.nfc__swatch[data-tone='2'] {
+  background: var(--color-ink-faint, #6f5f5a);
+}
+.nfc__key {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.5rem;
+  font-family: var(--font-ui, system-ui, sans-serif);
+  font-size: var(--type-small, 0.9375rem);
+  color: var(--color-ink, #2f2723);
+}
+.nfc__key li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.nfc__swatch {
+  width: 0.7rem;
+  height: 0.7rem;
   border-radius: 2px;
+  flex: none;
+}
+.nfc__keyLabel {
+  color: var(--color-ink-soft, #4b413e);
+}
+.nfc__pct {
+  color: var(--color-ink-faint, #6f5f5a);
+  font-size: var(--type-micro, 0.8125rem);
+}
+
+/* One card per tag: its taps, what followed, and its money, together. */
+.nfc__tags {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr));
+  gap: var(--space-md, 1.1rem);
+}
+.nfc__tag {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: var(--space-md, 1rem) var(--space-md, 1.1rem);
+  border: 1px solid var(--color-rule, #e0cac3);
+  border-radius: var(--radius-md, 8px);
+  background: var(--color-paper-raised, #fdf7f4);
+  font-family: var(--font-ui, system-ui, sans-serif);
+}
+.nfc__tagHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+}
+.nfc__tagHead h3 {
+  margin: 0;
+  font-size: var(--type-h3, 1.35rem);
+}
+.nfc__tagHead p {
+  margin: 0;
+  font-size: var(--type-small, 0.9375rem);
+  color: var(--color-ink-soft, #4b413e);
+}
+.nfc__tagHead strong {
+  color: var(--color-ink, #2f2723);
+}
+.nfc__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+.nfc__stepLine {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: var(--type-small, 0.9375rem);
+  color: var(--color-ink, #2f2723);
+}
+.nfc__meter {
+  display: block;
+  height: 6px;
+  margin-top: 0.3rem;
+  border-radius: 999px;
   background: var(--color-rule, #e0cac3);
   overflow: hidden;
 }
-.nfc__share > span {
+.nfc__meter > span {
   display: block;
   height: 100%;
+  border-radius: inherit;
   background: var(--color-accent, #992a21);
+}
+.nfc__tagMoney {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--color-rule, #e0cac3);
+  font-size: var(--type-small, 0.9375rem);
+  color: var(--color-ink-soft, #4b413e);
+}
+.nfc__tagMoney strong {
+  color: var(--color-ink, #2f2723);
+}
+.nfc__more {
+  margin-top: auto;
+  font-size: var(--type-micro, 0.8125rem);
+  color: var(--color-ink-faint, #6f5f5a);
+}
+.nfc__more summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.nfc__more dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem 1.25rem;
+  margin: 0.5rem 0 0;
+}
+.nfc__more dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.nfc__more dt {
+  color: var(--color-ink-soft, #4b413e);
+}
+.nfc__more dd {
+  margin: 0;
+  color: var(--color-ink, #2f2723);
 }
