@@ -42643,7 +42643,7 @@ body.is-camp-dragging {
   color: var(--color-ink, #2f2723);
 }
 .nfc__tab[aria-checked='true'] {
-  border-bottom-color: var(--color-ink, #2f2723);
+  border-bottom-color: var(--color-accent, #992a21);
   color: var(--color-ink, #2f2723);
   font-weight: 600;
 }
@@ -42701,7 +42701,7 @@ body.is-camp-dragging {
   font-size: var(--type-micro, 0.8125rem);
 }
 
-/* The chart. Plain bars; the picked one goes dark and the rest go pale. */
+/* The chart, in the site's red. The picked bar goes solid and the rest go pale. */
 .nfc__chart {
   font-family: var(--font-ui, system-ui, sans-serif);
 }
@@ -42732,7 +42732,7 @@ body.is-camp-dragging {
   gap: 2px;
   height: 7rem;
   border-top: 1px dotted var(--color-rule, #e0cac3);
-  border-bottom: 1px solid var(--color-ink-faint, #6f5f5a);
+  border-bottom: 1px solid var(--color-rule, #e0cac3);
 }
 .nfc__bars:focus-visible {
   outline: 2px solid var(--color-accent, #992a21);
@@ -42748,16 +42748,17 @@ body.is-camp-dragging {
 .nfc__bar > span {
   display: block;
   width: 100%;
-  background: var(--color-ink-soft, #4b413e);
+  border-radius: 2px 2px 0 0;
+  background: var(--color-accent, #992a21);
+  opacity: 0.75;
 }
 .nfc__bar:hover > span {
-  background: var(--color-ink, #2f2723);
+  opacity: 1;
 }
 .nfc__bar[data-dimmed] > span {
-  opacity: 0.3;
+  opacity: 0.25;
 }
 .nfc__bar[data-picked] > span {
-  background: var(--color-accent, #992a21);
   opacity: 1;
 }
 .nfc__axis {
@@ -42869,7 +42870,7 @@ body.is-camp-dragging {
 }
 .nfc__tag {
   padding: var(--space-sm, 0.8rem) 0 var(--space-md, 1rem);
-  border-top: 2px solid var(--color-ink, #2f2723);
+  border-top: 2px solid var(--color-accent, #992a21);
 }
 .nfc__tagHead {
   display: flex;
