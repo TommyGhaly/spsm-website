@@ -42936,14 +42936,35 @@ body:has(.showcase) {
 }
 
 .showcase {
-  padding-block: var(--space-lg, 1.6rem);
-  transition: opacity 700ms ease;
+  display: grid;
+  align-items: center;
+  min-height: 100dvh;
 }
 
-.showcase.is-fading {
-  opacity: 0;
+/* Sized off the screen's height so a row of covers fills a TV, capped so a
+   tall window does not make three books the whole width. */
+.showcase__strip {
+  display: flex;
+  gap: var(--space-xl, 2.5rem);
+  width: max-content;
+  margin: 0;
+  /* The seam of the loop: the gap before the next copy's first item. */
+  padding: var(--space-md, 1rem) var(--space-xl, 2.5rem) var(--space-md, 1rem) 0;
+  list-style: none;
 }
 
+.showcase__strip > li {
+  flex: 0 0 auto;
+  width: min(26rem, calc((100dvh - 16rem) * 0.75));
+}
+
+.showcase__category {
+  font-family: var(--font-ui, system-ui, sans-serif);
+  font-size: var(--type-micro, 0.75rem);
+  letter-spacing: var(--tracking-wide, 0.05em);
+  text-transform: uppercase;
+  color: var(--color-ink-faint, #6f5f5a);
+}
 
 .showcase__body {
   display: grid;
