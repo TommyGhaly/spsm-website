@@ -311,7 +311,24 @@ function Report({
   const computed = toDate(stats.computedAt);
   const nameOf = (slug: string) => names.get(slug) ?? slug;
 
-  const bought = topProducts(stats, 'unitsSold', 8);
+  const r = stats.register;
+  const atRegister = Boolean(r && (r.orders > 0 || r.refunds > 0));
+
+  /*
+   * Most bought counts the register too. A book sold at the table after
+   * Liturgy is as sold as one bought online, and a list of only the online
+   * ones would rank the shop's real bestsellers below whatever happened to be
+   * ordered for delivery.
+   */
+  const bought = useMemo(() => {
+    if (!r) return topProducts(stats, 'unitsSold', 8);
+    const products = { ...stats.products };
+    for (const [slug, row] of Object.entries(r.products)) {
+      const base = products[slug] ?? { views: 0, details: 0, cartAdds: 0, cartRemoves: 0, orders: 0, unitsSold: 0, revenue: 0 };
+      products[slug] = { ...base, unitsSold: base.unitsSold + row.unitsSold, revenue: base.revenue + row.revenue };
+    }
+    return topProducts({ products }, 'unitsSold', 8);
+  }, [stats, r]);
   /*
    * Ranked by covers seen, not by pages opened.
    *
@@ -358,7 +375,34 @@ function Report({
   return (
     <>
       <div className="bkstats__tiles">
-        <Tile label="Taken" value={money(t.revenue)} note={`${t.orders} ${t.orders === 1 ? 'order' : 'orders'}, ${t.unitsSold} books`} />
+        {/*
+          With register sales in the period, the first tile is the total Square's
+          own report shows, and the two halves follow it. Without any, it is
+          just the website's, as it always was.
+        */}
+        {atRegister && r && (
+          <>
+            <Tile
+              label="Taken in all"
+              value={money(t.revenue + r.revenue)}
+              note={`website and register, as in Square's report${
+                t.refunded + r.refunded > 0 ? ` · net ${money(t.revenue + r.revenue - t.refunded - r.refunded)}` : ''
+              }`}
+            />
+            <Tile
+              label="At the register"
+              value={money(r.revenue)}
+              note={`${r.orders} ${r.orders === 1 ? 'sale' : 'sales'}, ${r.unitsSold} ${r.unitsSold === 1 ? 'item' : 'items'}, ${money(r.taxCents)} tax${
+                r.refunded > 0 ? ` · ${money(r.refunded)} refunded` : ''
+              }`}
+            />
+          </>
+        )}
+        <Tile
+          label={atRegister ? 'On the website' : 'Taken'}
+          value={money(t.revenue)}
+          note={`${t.orders} ${t.orders === 1 ? 'order' : 'orders'}, ${t.unitsSold} books`}
+        />
         {/*
           What "Taken" is made of. Only once something has been taken — four
           tiles of $0.00 above an empty shop are furniture. The three add up to

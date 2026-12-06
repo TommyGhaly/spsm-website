@@ -165,8 +165,47 @@ export interface BookstoreStats {
    */
   shippingByService?: Record<string, { orders: number; cents: number }>;
 
+  /**
+   * Bookstore sales rung up in Square itself rather than on the website — see
+   * payments/registerSales.ts. Apart from `totals`, which stay the website's
+   * own, so the finance screen and everything else that reads `totals` means
+   * what it always meant. Website plus register is what Square's report shows.
+   * Optional: documents written before register sales were read have none.
+   */
+  register?: RegisterStats;
+
   /** When the rollup last ran. Staleness is visible rather than assumed. */
   computedAt: Timestamped;
+}
+
+/** One period's register sales. All cents. */
+export interface RegisterStats {
+  /** Sales completed in the period. A refunded one stays counted, as in `totals`. */
+  orders: number;
+  /** What they came to, tax included. */
+  revenue: number;
+  /** The tax part of `revenue`. */
+  taxCents: number;
+  unitsSold: number;
+  /** Refunds made in the period, whenever the sale was. */
+  refunds: number;
+  refunded: number;
+  refundedTaxCents: number;
+  /** Product slug → units and cents, where the sale's item is in the shop. */
+  products: Record<string, { unitsSold: number; revenue: number }>;
+}
+
+export function emptyRegister(): RegisterStats {
+  return {
+    orders: 0,
+    revenue: 0,
+    taxCents: 0,
+    unitsSold: 0,
+    refunds: 0,
+    refunded: 0,
+    refundedTaxCents: 0,
+    products: {},
+  };
 }
 
 export function emptyTotals(): BookstoreStats['totals'] {
@@ -216,6 +255,9 @@ export function withStatsDefaults(raw: unknown): BookstoreStats | null {
     zeroResultSearches: doc.zeroResultSearches ?? {},
     shippingByService: doc.shippingByService ?? {},
     totals,
+    ...(doc.register
+      ? { register: { ...emptyRegister(), ...doc.register, products: doc.register.products ?? {} } }
+      : {}),
   };
 }
 

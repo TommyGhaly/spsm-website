@@ -102,7 +102,7 @@ export interface MirrorResult {
 }
 
 /** Every catalog object, following Square's cursor to the end. */
-async function readCatalog(square: SquareClient): Promise<unknown[] | null> {
+export async function readCatalog(square: SquareClient): Promise<unknown[] | null> {
   const objects: unknown[] = [];
   let cursor: string | undefined;
 

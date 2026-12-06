@@ -12,10 +12,13 @@
  */
 import {
   emptyProductStats,
+  emptyRegister,
   emptyTotals,
   type BookstoreStats,
   type ProductStats,
+  type RegisterStats,
 } from '../schema/analytics.js';
+import type { RegisterRefund, RegisterSale } from '../payments/registerSales.js';
 import type { NormalizedBookstoreEvent } from './bookstoreEvents.js';
 import { FLAT_SHIPPING_LABEL } from '../payments/shipping.js';
 
@@ -304,6 +307,64 @@ export function rollupBookstore(input: RollupInput): Omit<BookstoreStats, 'compu
 }
 
 /**
+ * One period's register sales: the sales completed in it, and the refunds made
+ * in it — each on its own day, as Square's reports put them.
+ *
+ * `slugOf` maps a Square item id to the shop's product slug, so a book sold at
+ * the register is credited to the same row as the same book sold online. An
+ * item the shop does not list any more still counts in the totals; it simply
+ * has no row.
+ */
+export function rollupRegister(
+  sales: readonly Pick<RegisterSale, 'totalCents' | 'taxCents' | 'lines'>[],
+  refunds: readonly Pick<RegisterRefund, 'cents' | 'taxCents'>[],
+  slugOf: (itemId: string) => string | null,
+): RegisterStats {
+  const register = emptyRegister();
+  for (const sale of sales) {
+    register.orders += 1;
+    register.revenue += sale.totalCents;
+    register.taxCents += sale.taxCents;
+    for (const line of sale.lines) {
+      register.unitsSold += line.quantity;
+      const slug = slugOf(line.itemId);
+      if (!slug) continue;
+      const row = (register.products[slug] ??= { unitsSold: 0, revenue: 0 });
+      row.unitsSold += line.quantity;
+      row.revenue += line.totalCents;
+    }
+  }
+  for (const refund of refunds) {
+    register.refunds += 1;
+    register.refunded += refund.cents;
+    register.refundedTaxCents += refund.taxCents;
+  }
+  return register;
+}
+
+/** Register stats summed, for a month built from its days. */
+function mergeRegister(parts: readonly (RegisterStats | undefined)[]): RegisterStats | undefined {
+  const present = parts.filter((part): part is RegisterStats => Boolean(part));
+  if (present.length === 0) return undefined;
+  const merged = emptyRegister();
+  for (const part of present) {
+    merged.orders += part.orders ?? 0;
+    merged.revenue += part.revenue ?? 0;
+    merged.taxCents += part.taxCents ?? 0;
+    merged.unitsSold += part.unitsSold ?? 0;
+    merged.refunds += part.refunds ?? 0;
+    merged.refunded += part.refunded ?? 0;
+    merged.refundedTaxCents += part.refundedTaxCents ?? 0;
+    for (const [slug, row] of Object.entries(part.products ?? {})) {
+      const target = (merged.products[slug] ??= { unitsSold: 0, revenue: 0 });
+      target.unitsSold += row.unitsSold;
+      target.revenue += row.revenue;
+    }
+  }
+  return merged;
+}
+
+/**
  * Merge already-rolled-up periods into a wider one.
  *
  * A month is the sum of its days, and re-reading every raw event to compute one
@@ -331,7 +392,9 @@ export function mergeStats(
   const shippingByService: Record<string, { orders: number; cents: number }> = {};
 
   for (const part of parts) {
-    for (const [slug, stats] of Object.entries(part.products)) {
+    // `?? {}`: a day with register sales and nothing else on the website has
+    // only its `register` block.
+    for (const [slug, stats] of Object.entries(part.products ?? {})) {
       const target = bucket(products, slug);
       target.views += stats.views;
       target.details += stats.details;
@@ -341,14 +404,14 @@ export function mergeStats(
       target.unitsSold += stats.unitsSold;
       target.revenue += stats.revenue;
     }
-    for (const [term, count] of Object.entries(part.searches)) bump(searches, term, count);
-    for (const [term, count] of Object.entries(part.zeroResultSearches)) {
+    for (const [term, count] of Object.entries(part.searches ?? {})) bump(searches, term, count);
+    for (const [term, count] of Object.entries(part.zeroResultSearches ?? {})) {
       bump(zeroResultSearches, term, count);
     }
 
     for (const field of Object.keys(totals) as (keyof typeof totals)[]) {
       // `?? 0`: a day rolled up before a field existed lacks it.
-      const value = part.totals[field] ?? 0;
+      const value = part.totals?.[field] ?? 0;
       if (field === 'visitors' || field === 'repeatBuyers') {
         totals[field] = Math.max(totals[field], value);
       } else {
@@ -362,7 +425,17 @@ export function mergeStats(
     }
   }
 
-  return { period, key, products, searches, zeroResultSearches, totals, shippingByService };
+  const register = mergeRegister(parts.map((part) => part.register));
+  return {
+    period,
+    key,
+    products,
+    searches,
+    zeroResultSearches,
+    totals,
+    shippingByService,
+    ...(register ? { register } : {}),
+  };
 }
 
 /**

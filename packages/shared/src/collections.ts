@@ -89,6 +89,14 @@ export const COLLECTIONS = {
    * or `all`. Written by the scheduled rollup, read by staff in one `get`.
    */
   bookstoreStats: 'bookstoreStats',
+  /**
+   * Bookstore sales rung up in Square itself — at the register, on the Square
+   * app — keyed by Square order id. Read back from Square hourly by
+   * `syncRegisterSales`; never written by a client and never read by one.
+   */
+  squareSales: 'squareSales',
+  /** Where each read-back from Square got to, one document per sync. Server only. */
+  squareSync: 'squareSync',
   /** Parking lot vehicle registrations (members + guests). */
   vehicles: 'vehicles',
   /** Firestore-backed form definitions and their submissions. */

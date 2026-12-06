@@ -6,13 +6,18 @@ import {
   dayKey,
   mergeStats,
   rollupBookstore,
+  rollupRegister,
   type BookstoreStats,
+  type RegisterSale,
+  type RegisterStats,
   type NormalizedBookstoreEvent,
   type Order,
   type RollupOrder,
 } from '@spsm/shared';
 import { callerOf, mayManageOrders } from './httpAuth.js';
 import { BUDGETS, CAPS, exclusive, throttled } from './rateLimit.js';
+import { syncRegisterSales } from './registerSales.js';
+import { SQUARE_ACCESS_TOKEN, SQUARE_SANDBOX_ACCESS_TOKEN } from './square.js';
 
 /**
  * Turning the raw event stream into the numbers the admin reads.
@@ -98,8 +103,9 @@ export async function rollupDay(day: string): Promise<void> {
   const priorBuyerEmails = await buyersBefore(start);
 
   const rolled = rollupBookstore({ period: 'day', key: day, events, orders, refunds, priorBuyerEmails });
+  const register = await registerFor(day);
   await statsRef('day', day).set(
-    { ...rolled, computedAt: FieldValue.serverTimestamp() },
+    { ...rolled, ...(register ? { register } : {}), computedAt: FieldValue.serverTimestamp() },
     // Overwrite rather than merge: a merge would keep a product that has since
     // been deleted from the catalog alive in the map forever, because a merge
     // has no way to express "this key is gone".
@@ -132,6 +138,59 @@ export async function rollupMonth(month: string): Promise<void> {
     { ...merged, computedAt: FieldValue.serverTimestamp() },
     { merge: false },
   );
+}
+
+/**
+ * A day's register sales and the register refunds made on it, rolled up — or
+ * null for a day with neither, so a quiet day's document carries no empty
+ * block.
+ */
+async function registerFor(day: string): Promise<RegisterStats | null> {
+  const db = getFirestore();
+  const sales = db.collection(COLLECTIONS.squareSales);
+  const [sold, refunded, products] = await Promise.all([
+    sales.where('day', '==', day).get(),
+    sales.where('refundDays', 'array-contains', day).get(),
+    db.collection(COLLECTIONS.products).select('squareCatalogObjectId').get(),
+  ]);
+  if (sold.empty && refunded.empty) return null;
+
+  const slugs = new Map<string, string>();
+  for (const doc of products.docs) {
+    const itemId = doc.get('squareCatalogObjectId');
+    if (typeof itemId === 'string' && itemId) slugs.set(itemId, doc.id);
+  }
+
+  return rollupRegister(
+    sold.docs.map((doc) => doc.data() as RegisterSale),
+    refunded.docs.flatMap((doc) =>
+      ((doc.data() as RegisterSale).refunds ?? []).filter((refund) => refund.day === day),
+    ),
+    (itemId) => slugs.get(itemId) ?? null,
+  );
+}
+
+/**
+ * Rewrite only the register part of days the hourly rollup no longer reaches.
+ *
+ * A register sale read back from Square can be months old — the first sync
+ * reads the whole history — and `rollupDay` cannot simply be run on that day:
+ * it rebuilds the whole document from `bookstoreEvents`, which expire after
+ * ninety days, and would wipe the day's browsing figures. So this writes the
+ * `register` field and nothing else (creating the document if the website sold
+ * nothing that day), then sums the months again.
+ */
+export async function rewriteRegisterDays(days: Iterable<string>): Promise<void> {
+  const months = new Set<string>();
+  for (const day of days) {
+    const register = await registerFor(day);
+    await statsRef('day', day).set(
+      { period: 'day', key: day, register: register ?? FieldValue.delete() },
+      { mergeFields: ['period', 'key', 'register'] },
+    );
+    months.add(day.slice(0, 7));
+  }
+  for (const month of months) await rollupMonth(month);
 }
 
 /** The slice of an order the rollup reads. */
@@ -320,7 +379,8 @@ export const rollupBookstoreStats = onSchedule(
  * make the parish pay for a full-collection scan as often as they liked.
  */
 export const refreshBookstoreStats = onRequest(
-  { cors: false, maxInstances: CAPS.rebuild },
+  // The Square tokens are for the register read-back, run before the rebuild.
+  { cors: false, maxInstances: CAPS.rebuild, secrets: [SQUARE_ACCESS_TOKEN, SQUARE_SANDBOX_ACCESS_TOKEN] },
   async (req, res) => {
     // The cheap gate, before a token is verified.
     if (throttled(req, res, { bucket: 'stats:address', max: BUDGETS.adminAddress })) return;
@@ -355,6 +415,16 @@ export const refreshBookstoreStats = onRequest(
     }
 
     try {
+      /*
+       * Register sales first, so one rung up at the table a minute ago is in
+       * the rebuild. A Square outage must not stop the website's own figures
+       * refreshing, so a failure here is logged and passed over.
+       */
+      try {
+        await syncRegisterSales();
+      } catch (error) {
+        console.error('[stats] register read-back failed; rebuilding without it', error);
+      }
       const days = recentDays(new Date(), REWRITE_DAYS);
       for (const day of days) await rollupDay(day);
       res.status(200).json({ ok: true, days });

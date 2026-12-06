@@ -212,6 +212,62 @@ export function mapSquareCatalog(
 }
 
 /**
+ * Every variation of every item in the Bookstore category, mapped to its item.
+ *
+ * What tells a bookstore sale rung up at the register apart from everything
+ * else the parish's one Square location sells — the Coptic Festival food menu
+ * is 57 of its 68 items, and camp and form payments go through it too. A line
+ * whose variation is in this map is the bookstore's; nothing else is.
+ *
+ * Archived items are kept, unlike `mapSquareCatalog`: a book retired from the
+ * shop was still sold last spring, and its sales are still the bookstore's.
+ */
+export function bookstoreVariationItems(
+  objects: readonly unknown[],
+  categoryName: string,
+): Map<string, string> {
+  const wanted = categoryName.trim().toLowerCase();
+  const parents = new Map<string, string | null>();
+  let gate: string | null = null;
+  const items: Record<string, unknown>[] = [];
+
+  for (const raw of objects) {
+    const object = asRecord(raw);
+    const id = str(object?.['id']);
+    if (!object || !id) continue;
+    if (object['type'] === 'CATEGORY') {
+      const data = asRecord(object['category_data']);
+      parents.set(id, str(asRecord(data?.['parent_category'])?.['id']));
+      if (!gate && str(data?.['name'])?.toLowerCase() === wanted) gate = id;
+    } else if (object['type'] === 'ITEM') {
+      items.push(object);
+    }
+  }
+
+  const variations = new Map<string, string>();
+  if (!gate) return variations;
+  const inTree = (id: string): boolean => {
+    for (let at: string | null | undefined = id, hops = 0; at && hops < 16; at = parents.get(at), hops += 1) {
+      if (at === gate) return true;
+    }
+    return false;
+  };
+
+  for (const item of items) {
+    const itemId = str(item['id']);
+    const data = asRecord(item['item_data']);
+    if (!itemId || !itemCategoryIds(data).some(inTree)) continue;
+    const list = data?.['variations'];
+    if (!Array.isArray(list)) continue;
+    for (const variation of list) {
+      const variationId = str(asRecord(variation)?.['id']);
+      if (variationId) variations.set(variationId, itemId);
+    }
+  }
+  return variations;
+}
+
+/**
  * `"The Holy Pascha "` → `"the-holy-pascha"`.
  *
  * Used as the Firestore document id, so it must be stable: the same book must

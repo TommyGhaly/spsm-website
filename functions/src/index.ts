@@ -72,6 +72,10 @@ export { squareRefund } from './refunds.js';
 // A volunteer recording a sale paid in cash, so the counts see it. See cashOrder.ts.
 export { squareCashOrder } from './cashOrder.js';
 
+// Bookstore sales rung up in Square itself, read back hourly so the metrics
+// count them. See registerSales.ts.
+export { syncSquareRegisterSales } from './registerSales.js';
+
 /*
  * Parish forms.
  *
