@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useMemo } from 'react';
 import { clearanceOf, groupProducts, sizesSoldOut, type BookstoreSection } from '@spsm/shared';
 import type { ShopProduct } from './shopData';
@@ -48,19 +47,8 @@ export function Showcase({
       })),
     [products, sections],
   );
-  const soldOut = products.filter(soldOutOf).length;
-
   return (
     <div className="showcase">
-      <p className="showcase__summary">
-        {products.length} {products.length === 1 ? 'item' : 'items'}
-        {soldOut > 0 && ` · ${soldOut} sold out`}
-        {' · '}
-        <Link href="/bookstore">
-          Shop the bookstore<span aria-hidden="true"> →</span>
-        </Link>
-      </p>
-
       {groups.map((group) => (
         <section className="shelf-group" key={group.id ?? 'unsorted'} aria-label={group.label || undefined}>
           {group.label && <h2 className="shelf-group__name">{group.label}</h2>}
@@ -96,21 +84,13 @@ function ShowcaseItem({ product }: { product: ShopProduct }) {
         <p className="book__price">
           <PriceTag product={product} />
         </p>
-        {product.sizes ? (
-          <span className="showcase__sizes" aria-label="Sizes">
-            {product.sizes.map((size) => (
-              <span
-                key={size.label}
-                className={`showcase__size${size.count <= 0 ? ' is-out' : ''}`}
-                title={size.count <= 0 ? `${size.label} is sold out` : `${size.label} in stock`}
-              >
-                {size.label}
-                {size.count <= 0 && <span className="visually-hidden"> (sold out)</span>}
-              </span>
-            ))}
+        {product.sizes && !out && (
+          <span className="showcase__sizes">
+            {product.sizes
+              .filter((size) => size.count > 0)
+              .map((size) => size.label)
+              .join(', ')}
           </span>
-        ) : (
-          out && <span className="book__gone">Sold out</span>
         )}
       </div>
     </li>

@@ -181,10 +181,9 @@ export function CashSaleDialog({ onClose, onDone }: { onClose: () => void; onDon
     return (
       <div className="bkmodal" role="dialog" aria-modal="true" aria-label="Cash sale recorded">
         <div className="bkmodal__panel">
-          <h2 className="bkmodal__title">Recorded — {money(recorded.total)}</h2>
+          <h2 className="bkmodal__title">Sale recorded: {money(recorded.total)}</h2>
           <p className="bkmodal__note" role="status">
-            {recorded.change > 0 ? `Give ${money(recorded.change)} change. ` : 'No change due. '}
-            The stock has been taken off, and the sale is in Square as cash.
+            {recorded.change > 0 ? `Change due: ${money(recorded.change)}.` : 'No change due.'}
           </p>
           <div className="bkmodal__actions">
             <button type="button" className="button" onClick={onDone} autoFocus>
@@ -201,17 +200,16 @@ export function CashSaleDialog({ onClose, onDone }: { onClose: () => void; onDon
       <div className="bkmodal__panel bkcash">
         <h2 className="bkmodal__title">Cash sale</h2>
         <p className="bkmodal__note">
-          For a sale paid in cash at the table. It is recorded in Square as cash and taken off
-          the stock, so the shop does not sell the same copy online.
+          Add what was bought. The sale goes into Square as cash and comes off the stock.
         </p>
 
         <label className="bkmodal__field">
-          <span>Items</span>
+          <span>Search</span>
           <input
             type="search"
             value={term}
             onChange={(event) => setTerm(event.target.value)}
-            placeholder={products ? 'Narrow the menu by name' : 'Reading the shop…'}
+            placeholder={products ? 'Item name' : 'Loading items…'}
             disabled={!products || sending}
           />
         </label>
@@ -270,7 +268,7 @@ export function CashSaleDialog({ onClose, onDone }: { onClose: () => void; onDon
           </div>
         )}
         {term.trim() !== '' && products && menu.length === 0 && (
-          <p className="bkmodal__after">Nothing in the shop matches that.</p>
+          <p className="bkmodal__after">No items match.</p>
         )}
 
         {lines.length > 0 && (
@@ -326,7 +324,7 @@ export function CashSaleDialog({ onClose, onDone }: { onClose: () => void; onDon
         )}
 
         <label className="bkmodal__field">
-          <span>Cash handed over (optional — empty means the exact amount)</span>
+          <span>Cash received (optional)</span>
           <input
             value={tendered}
             onChange={(event) => setTendered(event.target.value)}
@@ -355,7 +353,7 @@ export function CashSaleDialog({ onClose, onDone }: { onClose: () => void; onDon
             </label>
           </div>
           <label className="bkmodal__field">
-            <span>Email — given, it gets the usual confirmation</span>
+            <span>Email (for a receipt)</span>
             <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} disabled={sending} />
           </label>
           <label className="bkmodal__field">

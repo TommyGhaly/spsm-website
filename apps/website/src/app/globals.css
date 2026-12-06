@@ -26115,6 +26115,16 @@ body.is-editing:has(.inspector-col.is-dragging) {
   overflow-y: auto;
 }
 
+/* Cancel and Record stay at the bottom of the dialog while the rest scrolls. */
+.bkcash > .bkmodal__actions {
+  position: sticky;
+  bottom: calc(-1 * var(--space-lg, 1.6rem));
+  margin: var(--space-md, 1rem) calc(-1 * var(--space-lg, 1.6rem)) calc(-1 * var(--space-lg, 1.6rem));
+  padding: var(--space-md, 1rem) var(--space-lg, 1.6rem);
+  background: var(--color-paper, #fffefb);
+  border-top: 1px solid var(--color-rule, #e4dbd2);
+}
+
 .bkcash__found,
 .bkcash__sale ul {
   display: grid;
@@ -42913,14 +42923,6 @@ body.is-camp-dragging {
 
 /* ---- the showcase (/bookstore/showcase) -------------------------------- */
 
-/* The shop's shelf and cards, with nothing to press. */
-.showcase__summary {
-  margin: 0 0 var(--space-lg, 1.6rem);
-  font-family: var(--font-ui, system-ui, sans-serif);
-  font-size: var(--type-small, 0.9375rem);
-  color: var(--color-ink-soft, #4b413e);
-}
-
 .showcase__body {
   display: grid;
   gap: var(--space-xs, 0.4rem);
@@ -42929,31 +42931,14 @@ body.is-camp-dragging {
   min-width: 0;
 }
 
-/* Still on the shelf, but quieter, so what can be bought reads first. */
 .showcase__item.is-out .book__cover {
-  filter: grayscale(0.7);
-  opacity: 0.7;
+  opacity: 0.55;
 }
 
 .showcase__sizes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  justify-content: flex-end;
-}
-
-.showcase__size {
-  padding: 0.1rem 0.45rem;
   font-family: var(--font-ui, system-ui, sans-serif);
-  font-size: var(--type-micro, 0.75rem);
-  color: var(--color-ink, #2f2723);
-  border: 1px solid var(--color-rule, #e4dbd2);
-  border-radius: 999px;
-}
-
-.showcase__size.is-out {
+  font-size: var(--type-small, 0.875rem);
   color: var(--color-ink-faint, #6f5f5a);
-  text-decoration: line-through;
 }
 
 /* The cash sale's item menu: the whole catalog, scrolling inside the dialog. */
