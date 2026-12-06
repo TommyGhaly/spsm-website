@@ -49,6 +49,11 @@ export interface RollupOrder {
   /** The handling part of `shippingCents`. */
   handlingCents?: number | null;
   shippingService?: string | null;
+  /**
+   * Cash a volunteer recorded at the bookstore table, rather than a checkout.
+   * Absent is a checkout — every order before cash could be recorded.
+   */
+  cash?: boolean;
 }
 
 /**
@@ -230,6 +235,13 @@ export function rollupBookstore(input: RollupInput): Omit<BookstoreStats, 'compu
 
     totals.orders += 1;
     totals.revenue += order.total.amount;
+    if (order.cash) {
+      totals.cashOrders += 1;
+      totals.cashRevenue += order.total.amount;
+    } else {
+      totals.onlineOrders += 1;
+      totals.onlineRevenue += order.total.amount;
+    }
     if (order.shipping) totals.shippedOrders += 1;
     else totals.pickupOrders += 1;
 
@@ -290,6 +302,8 @@ export function rollupBookstore(input: RollupInput): Omit<BookstoreStats, 'compu
     if (order.status !== 'refunded') continue;
     totals.refundedOrders += 1;
     totals.refunded += order.total.amount;
+    if (order.cash) totals.cashRefunded += order.total.amount;
+    else totals.onlineRefunded += order.total.amount;
     // Refunds are whole-order, so the tax on it went back too — and Square
     // takes it off the tax due in the period of the refund, as this does.
     totals.refundedTaxCents += splitOrderTotal(order).taxCents;

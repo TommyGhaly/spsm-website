@@ -658,7 +658,11 @@ function parseFormFinance(doc: Record<string, unknown>): FormFinanceRollup {
 export interface FinanceMonth {
   /** `YYYY-MM`. */
   month: string;
-  /** Gross bookstore revenue, as `bookstoreStats` reports it. */
+  /**
+   * Gross bookstore revenue: the website's own orders (`bookstoreStats.totals`)
+   * and the sales rung up on the Square register (`bookstoreStats.register`)
+   * together — everything the bookstore took, as Square's own report has it.
+   */
   bookstoreCents: number;
   /** Refunded in the same month. Already counted in the line above. */
   bookstoreRefundedCents: number;
@@ -675,6 +679,14 @@ export interface FinanceMonth {
    * so it is shown beside it rather than subtracted silently.
    */
   salesTaxDueCents: number;
+  /**
+   * `bookstoreCents` divided by where it was sold: `online` is a checkout on
+   * the website or the app; `inPerson` is the bookstore table — cash recorded
+   * through the staff screen, and everything rung up on the Square register.
+   * Null for a month rolled up before checkouts and table cash were counted
+   * apart, rather than two figures that do not add up to the total above.
+   */
+  bookstoreChannels: Record<'online' | 'inPerson', BookstoreChannel> | null;
   /** Camp payments recorded as received in this month, refunds netted out. */
   campCents: number;
   /** Form charges Square took in this month. */
@@ -683,6 +695,15 @@ export interface FinanceMonth {
   receivedCents: number;
   /** The same, less the bookstore refunds. What the parish actually kept. */
   netCents: number;
+}
+
+/** One way the bookstore sells, for one month. */
+export interface BookstoreChannel {
+  orders: number;
+  /** Gross, as `bookstoreCents` is. */
+  cents: number;
+  /** Refunded in the same month. Already counted in `cents`. */
+  refundedCents: number;
 }
 
 export function financeMonth(input: {
@@ -696,19 +717,55 @@ export function financeMonth(input: {
     postageCents?: number;
     handlingCents?: number;
     refundedTaxCents?: number;
+    /* Checkouts and table cash, from `bookstoreStats.totals`. Absent ⇒ not recorded. */
+    orders?: number;
+    onlineOrders?: number;
+    onlineRevenue?: number;
+    onlineRefunded?: number;
+    cashOrders?: number;
+    cashRevenue?: number;
+    cashRefunded?: number;
+  } | null;
+  /** `bookstoreStats.register` — sales rung up on the Square register. */
+  register?: {
+    orders: number;
+    revenue: number;
+    taxCents: number;
+    refunded: number;
+    refundedTaxCents: number;
   } | null;
   camp: readonly Pick<CampFinanceRollup, 'byMonth'>[];
   forms: readonly Pick<FormFinanceRollup, 'byMonth'>[];
 }): FinanceMonth {
-  const bookstoreCents = input.bookstore?.revenue ?? 0;
-  const bookstoreRefundedCents = input.bookstore?.refunded ?? 0;
-  const bookstoreTaxCents = input.bookstore?.taxCents ?? 0;
+  const shop = input.bookstore;
+  const register = input.register ?? null;
+  const bookstoreCents = (shop?.revenue ?? 0) + (register?.revenue ?? 0);
+  const bookstoreRefundedCents = (shop?.refunded ?? 0) + (register?.refunded ?? 0);
+  const bookstoreTaxCents = (shop?.taxCents ?? 0) + (register?.taxCents ?? 0);
+  const refundedTaxCents = (shop?.refundedTaxCents ?? 0) + (register?.refundedTaxCents ?? 0);
   const bookstoreDeliveryCents =
     (input.bookstore?.postageCents ?? 0) + (input.bookstore?.handlingCents ?? 0);
   const campCents = input.camp.reduce((sum, one) => sum + (one.byMonth[input.month] ?? 0), 0);
   const formsCents = input.forms.reduce((sum, one) => sum + (one.byMonth[input.month] ?? 0), 0);
 
   const receivedCents = bookstoreCents + campCents + formsCents;
+
+  const online: BookstoreChannel = {
+    orders: shop?.onlineOrders ?? 0,
+    cents: shop?.onlineRevenue ?? 0,
+    refundedCents: shop?.onlineRefunded ?? 0,
+  };
+  const inPerson: BookstoreChannel = {
+    orders: (shop?.cashOrders ?? 0) + (register?.orders ?? 0),
+    cents: (shop?.cashRevenue ?? 0) + (register?.revenue ?? 0),
+    refundedCents: (shop?.cashRefunded ?? 0) + (register?.refunded ?? 0),
+  };
+  // Trusted only when the website's half splits exactly — see `cashSplitKnown`.
+  const splitKnown =
+    !shop ||
+    ((shop.onlineOrders ?? 0) + (shop.cashOrders ?? 0) === (shop.orders ?? 0) &&
+      online.cents + (shop.cashRevenue ?? 0) === shop.revenue);
+  const bookstoreChannels = splitKnown && (shop || register) ? { online, inPerson } : null;
 
   return {
     month: input.month,
@@ -718,7 +775,8 @@ export function financeMonth(input: {
     bookstoreSalesCents: bookstoreCents - bookstoreTaxCents - bookstoreDeliveryCents,
     bookstoreTaxCents,
     bookstoreDeliveryCents,
-    salesTaxDueCents: Math.max(0, bookstoreTaxCents - (input.bookstore?.refundedTaxCents ?? 0)),
+    salesTaxDueCents: Math.max(0, bookstoreTaxCents - refundedTaxCents),
+    bookstoreChannels,
     campCents,
     formsCents,
     receivedCents,

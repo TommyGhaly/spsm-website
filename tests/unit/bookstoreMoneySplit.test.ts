@@ -112,3 +112,41 @@ describe('the rollup and the month', () => {
     expect(month.bookstoreDeliveryCents).toBe(1135);
   });
 });
+
+describe('financeMonth — the whole bookstore, online and in person', () => {
+  const register = { orders: 4, revenue: 6000, taxCents: 300, refunded: 1000, refundedTaxCents: 50 };
+
+  it('adds the register to the bookstore and puts it in person with table cash', () => {
+    const out = financeMonth({
+      month: '2026-10',
+      bookstore: {
+        revenue: 5000, refunded: 500, taxCents: 200, refundedTaxCents: 0, orders: 3,
+        onlineOrders: 2, onlineRevenue: 3000, onlineRefunded: 500,
+        cashOrders: 1, cashRevenue: 2000, cashRefunded: 0,
+      },
+      register,
+      camp: [],
+      forms: [],
+    });
+    expect(out.bookstoreCents).toBe(11000);
+    expect(out.bookstoreRefundedCents).toBe(1500);
+    expect(out.bookstoreTaxCents).toBe(500);
+    expect(out.salesTaxDueCents).toBe(450);
+    expect(out.bookstoreChannels?.online).toEqual({ orders: 2, cents: 3000, refundedCents: 500 });
+    expect(out.bookstoreChannels?.inPerson).toEqual({ orders: 5, cents: 8000, refundedCents: 1000 });
+    const { online, inPerson } = out.bookstoreChannels!;
+    expect(online.cents + inPerson.cents).toBe(out.bookstoreCents);
+  });
+
+  it('does not split a month rolled up before checkouts and cash were counted apart', () => {
+    const out = financeMonth({
+      month: '2026-09',
+      bookstore: { revenue: 5000, refunded: 0, orders: 3 },
+      register,
+      camp: [],
+      forms: [],
+    });
+    expect(out.bookstoreCents).toBe(11000);
+    expect(out.bookstoreChannels).toBeNull();
+  });
+});

@@ -316,12 +316,17 @@ function FinanceBody({ sources, runsCamp }: { sources: FinanceSource[]; runsCamp
         month,
         // The whole split, so the month can show books, tax and delivery apart.
         bookstore: bookstore ? { ...bookstore.totals } : null,
+        // The register's sales, so the shop's figure is the whole bookstore.
+        register: bookstore?.register ?? null,
         camp,
         forms,
       }),
     [month, bookstore, camp, forms],
   );
   const standing = useMemo(() => financeStanding(camp, forms), [camp, forms]);
+  /* The register's sales counted with the website's, as `totals.bookstoreCents` is. */
+  const soldOrders = (bookstore?.totals.orders ?? 0) + (bookstore?.register?.orders ?? 0);
+  const soldUnits = (bookstore?.totals.unitsSold ?? 0) + (bookstore?.register?.unitsSold ?? 0);
 
   if (load.kind === 'loading') return <p className="note">Reading the figures…</p>;
 
@@ -628,12 +633,16 @@ function FinanceBody({ sources, runsCamp }: { sources: FinanceSource[]; runsCamp
         <h2 className="fin__h2">Bookstore — {monthLabel(month)}</h2>
         {bookstore ? (
           <>
+            <p className="fin__lede">
+              Everything the bookstore sold: checkouts on the website and the app, and sales at
+              the table, whether recorded here or rung up on the Square register.
+            </p>
             <div className="fin__tiles">
-              <Tile label="Taken" cents={bookstore.totals.revenue} />
-              <Tile label="Refunded" cents={bookstore.totals.refunded} />
+              <Tile label="Taken" cents={totals.bookstoreCents} />
+              <Tile label="Refunded" cents={totals.bookstoreRefundedCents} />
               <Tile
                 label="Kept"
-                cents={bookstore.totals.revenue - bookstore.totals.refunded}
+                cents={totals.bookstoreCents - totals.bookstoreRefundedCents}
                 strong
               />
             </div>
@@ -643,7 +652,7 @@ function FinanceBody({ sources, runsCamp }: { sources: FinanceSource[]; runsCamp
               sales tax line is the one a treasurer files from, so the amount to
               pay over (after refunds) is its own line below the total.
             */}
-            {bookstore.totals.revenue > 0 && (
+            {totals.bookstoreCents > 0 && (
               <dl className="fin__ledger">
                 <Line label="Books & goods, before tax" cents={totals.bookstoreSalesCents} />
                 <Line
@@ -662,6 +671,55 @@ function FinanceBody({ sources, runsCamp }: { sources: FinanceSource[]; runsCamp
               </dl>
             )}
 
+            {/*
+              Where the money was taken. The two rows add up to the tiles above.
+              A month rolled up before checkouts and table cash were counted
+              apart says so, rather than drawing rows that do not add up.
+            */}
+            {totals.bookstoreCents > 0 &&
+              (totals.bookstoreChannels ? (
+                <table className="fin__table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Where it was sold</th>
+                      <th scope="col">Orders</th>
+                      <th scope="col">Taken</th>
+                      <th scope="col">Refunded</th>
+                      <th scope="col">Kept</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(
+                      [
+                        ['online', 'Online', 'the website and the app'],
+                        ['inPerson', 'In person', 'the bookstore table — the Square register, and cash recorded here'],
+                      ] as const
+                    ).map(([key, label, sub]) => {
+                      const row = totals.bookstoreChannels![key];
+                      return (
+                        <tr key={key}>
+                          <th scope="row">
+                            {label}
+                            <span className="fin__sub">{sub}</span>
+                          </th>
+                          <td>{row.orders}</td>
+                          <td className="fin__num">{money(row.cents)}</td>
+                          <td className="fin__num">
+                            {row.refundedCents > 0 ? money(row.refundedCents) : '—'}
+                          </td>
+                          <td className="fin__num">{money(row.cents - row.refundedCents)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              ) : (
+                <p className="fin__foot">
+                  This month was added up before online and in-person sales were counted apart,
+                  so it is shown as one figure.
+                </p>
+              ))}
+
             {Object.keys(bookstore.shippingByService ?? {}).length > 0 && (
               <p className="fin__foot">
                 Delivery by service:{' '}
@@ -676,8 +734,8 @@ function FinanceBody({ sources, runsCamp }: { sources: FinanceSource[]; runsCamp
               </p>
             )}
             <p className="fin__foot">
-              {bookstore.totals.orders} order{bookstore.totals.orders === 1 ? '' : 's'},{' '}
-              {bookstore.totals.unitsSold} book{bookstore.totals.unitsSold === 1 ? '' : 's'}. What
+              {soldOrders} order{soldOrders === 1 ? '' : 's'}, {soldUnits} book
+              {soldUnits === 1 ? '' : 's'}. What
               sold, and what people looked at, is on{' '}
               <a href="/bookstore">the shop&rsquo;s own screen</a>.
             </p>

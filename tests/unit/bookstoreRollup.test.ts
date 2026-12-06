@@ -315,3 +315,39 @@ describe('conversionRate', () => {
     expect(conversionRate(stats.products['be-prepared']!)).toBe(20);
   });
 });
+
+describe('rollupBookstore — checkout or table cash', () => {
+  it('counts cash recorded at the table apart from checkouts, adding up to the totals', () => {
+    const stats = rollupBookstore({
+      period: 'day',
+      key: DAY,
+      events: [],
+      orders: [
+        order({ total: { amount: 2500 } }),
+        order({ total: { amount: 1000 }, status: 'refunded' }),
+        order({ total: { amount: 1800 }, cash: true, contactEmail: '' }),
+      ],
+    });
+    const t = stats.totals;
+    expect(t.onlineOrders).toBe(2);
+    expect(t.onlineRevenue).toBe(3500);
+    expect(t.onlineRefunded).toBe(1000);
+    expect(t.cashOrders).toBe(1);
+    expect(t.cashRevenue).toBe(1800);
+    expect(t.onlineOrders + t.cashOrders).toBe(t.orders);
+    expect(t.onlineRevenue + t.cashRevenue).toBe(t.revenue);
+  });
+
+  it('carries the split through a month', () => {
+    const a = rollupBookstore({ period: 'day', key: DAY, events: [], orders: [order()] });
+    const b = rollupBookstore({
+      period: 'day',
+      key: '2026-08-24',
+      events: [],
+      orders: [order({ cash: true, total: { amount: 900 } })],
+    });
+    const month = mergeStats('month', '2026-08', [a, b]);
+    expect(month.totals.onlineRevenue).toBe(2500);
+    expect(month.totals.cashRevenue).toBe(900);
+  });
+});

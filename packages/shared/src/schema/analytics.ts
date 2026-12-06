@@ -156,6 +156,20 @@ export interface BookstoreStats {
     handlingCents: number;
     /** The tax part of `refunded`, so the tax owed can be netted. */
     refundedTaxCents: number;
+
+    /*
+     * The website's own orders, divided by how they were taken: a checkout on
+     * the website or the app, or cash a volunteer recorded at the bookstore
+     * table. The two add up to `orders`, `revenue` and `refunded`. Sales rung
+     * up on the Square register are not here — they are `register`, below.
+     * Documents rolled up before the split have zeros; see `cashSplitKnown`.
+     */
+    onlineOrders: number;
+    onlineRevenue: number;
+    onlineRefunded: number;
+    cashOrders: number;
+    cashRevenue: number;
+    cashRefunded: number;
   };
 
   /**
@@ -168,8 +182,9 @@ export interface BookstoreStats {
   /**
    * Bookstore sales rung up in Square itself rather than on the website — see
    * payments/registerSales.ts. Apart from `totals`, which stay the website's
-   * own, so the finance screen and everything else that reads `totals` means
-   * what it always meant. Website plus register is what Square's report shows.
+   * own, so the browsing figures and conversion that read `totals` mean what
+   * they always meant. Website plus register is what Square's report shows,
+   * and what the finance screen adds up as the bookstore (`financeMonth`).
    * Optional: documents written before register sales were read have none.
    */
   register?: RegisterStats;
@@ -229,7 +244,28 @@ export function emptyTotals(): BookstoreStats['totals'] {
     postageCents: 0,
     handlingCents: 0,
     refundedTaxCents: 0,
+    onlineOrders: 0,
+    onlineRevenue: 0,
+    onlineRefunded: 0,
+    cashOrders: 0,
+    cashRevenue: 0,
+    cashRefunded: 0,
   };
+}
+
+/**
+ * Whether these totals carry the online / table-cash split.
+ *
+ * A day rolled up before the split existed has revenue and zeros in both
+ * halves, and drawing "Online $0" under a $300 month would be a false
+ * statement. So the split is trusted only when the halves account for every
+ * order and every cent — always true of a document written since.
+ */
+export function cashSplitKnown(totals: BookstoreStats['totals']): boolean {
+  return (
+    totals.onlineOrders + totals.cashOrders === totals.orders &&
+    totals.onlineRevenue + totals.cashRevenue === totals.revenue
+  );
 }
 
 /**

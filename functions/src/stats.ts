@@ -208,6 +208,7 @@ function toRollupOrder(order: Order, day: string): RollupOrder {
     shippingCents: order.shippingCents ?? null,
     handlingCents: order.handlingCents ?? null,
     shippingService: order.shippingService ?? null,
+    cash: order.paymentMethod === 'cash',
   };
 }
 
