@@ -3943,7 +3943,11 @@ main {
    * long note by the `--book-height` rules was worried about.
    */
   --shelf-slot: 11.2rem;
-  overflow: hidden;
+  /*
+   * Not clipped, at Tommy's direction: the shelf runs edge to edge of the
+   * window (`rail--bleed`) the way the ministries below it do, and a clip here
+   * would cut it back to the column. The rail clips its own strip.
+   */
 }
 
 /*

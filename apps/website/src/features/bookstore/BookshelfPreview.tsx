@@ -138,7 +138,7 @@ export function BookshelfPreview({ products: baked }: { products: ShopProduct[] 
         with it.
         ---------------------------------------------------------------------
       */}
-      <DragRail className="rail--shelf" speed={90} loop>
+      <DragRail className="rail--shelf rail--bleed" speed={90} loop>
         <ul className="bookshelf__strip">
           {shown.map((product) => (
             <li key={product.slug}>
