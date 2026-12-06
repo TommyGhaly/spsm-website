@@ -42936,8 +42936,10 @@ body:has(.showcase) {
   cursor: none;
 }
 
-/* Exactly one screen: no gap above the shelf and no padding under it. */
+/* Exactly one screen: no padding above the shelf or under it. Any extra
+   height is cut off the bottom row, since the page itself does not scroll. */
 .page-body:has(> .showcase) {
+  padding-top: 0;
   padding-bottom: 0;
 }
 
@@ -42958,7 +42960,8 @@ body:has(.showcase) {
   --rows: 2;
   --pad: var(--space-lg, 1.5rem);
   --gap: var(--space-md, 1.25rem);
-  --text: 6.5rem;
+  /* The category, a two-line name and the price, under each cover. */
+  --text: 7.5rem;
   --row-h: calc((100dvh - 2 * var(--pad) - (var(--rows) - 1) * var(--gap)) / var(--rows));
   --card-w: calc((var(--row-h) - var(--text)) * 0.75);
   display: grid;
