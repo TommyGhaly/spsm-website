@@ -1,7 +1,15 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { cleanSizes, salesTaxCents, taxLabel, type DocOf, type Product } from '@spsm/shared';
+import {
+  cleanSizes,
+  groupProducts,
+  salesTaxCents,
+  taxLabel,
+  type BookstoreSection,
+  type DocOf,
+  type Product,
+} from '@spsm/shared';
 import { money } from './money';
 
 /**
@@ -52,6 +60,7 @@ function centsOf(text: string): number | null {
 export function CashSaleDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const [products, setProducts] = useState<DocOf<Product>[] | null>(null);
   const [rateBps, setRateBps] = useState(0);
+  const [sections, setSections] = useState<BookstoreSection[]>([]);
   const [term, setTerm] = useState('');
   const [lines, setLines] = useState<Line[]>([]);
   const [tendered, setTendered] = useState('');
@@ -69,9 +78,14 @@ export function CashSaleDialog({ onClose, onDone }: { onClose: () => void; onDon
     let live = true;
     void (async () => {
       try {
-        const { listProducts, readTaxRate } = await import('./adminData');
-        const [all, rate] = await Promise.all([listProducts(), readTaxRate()]);
+        const { listProducts, readSections, readTaxRate } = await import('./adminData');
+        const [all, rate, filed] = await Promise.all([
+          listProducts(),
+          readTaxRate(),
+          readSections().catch(() => [] as BookstoreSection[]),
+        ]);
         if (!live) return;
+        setSections(filed);
         // Only what checkout would sell: published, and priced in Square.
         setProducts(all.filter((one) => one.published && one.squareVariationId));
         setRateBps(rate);
@@ -84,15 +98,20 @@ export function CashSaleDialog({ onClose, onDone }: { onClose: () => void; onDon
     };
   }, []);
 
-  const found = useMemo(() => {
+  /*
+   * The menu: every item checkout would sell, filed under the shop's own
+   * categories, sold out included (its Add is disabled) so the table can say
+   * "we are out" rather than wonder whether it was ever stocked. The box above
+   * it only narrows the menu by name — nobody at the table knows a SKU.
+   */
+  const menu = useMemo(() => {
+    if (!products) return [];
     const needle = term.trim().toLowerCase();
-    if (!needle || !products) return [];
-    return products
-      .filter(
-        (one) => one.name.toLowerCase().includes(needle) || (one.sku ?? '').toLowerCase().includes(needle),
-      )
-      .slice(0, 8);
-  }, [products, term]);
+    const shown = (needle ? products.filter((one) => one.name.toLowerCase().includes(needle)) : products)
+      .slice()
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return groupProducts(shown, sections);
+  }, [products, sections, term]);
 
   const subtotal = lines.reduce((sum, line) => sum + unitOf(line.product, line.size) * line.quantity, 0);
   const tax = salesTaxCents(
@@ -124,7 +143,6 @@ export function CashSaleDialog({ onClose, onDone }: { onClose: () => void; onDon
       if (at === -1) return [...was, { product, size, quantity: 1 }];
       return was.map((line, index) => (index === at ? { ...line, quantity: line.quantity + 1 } : line));
     });
-    setTerm('');
   };
 
   const step = (index: number, by: number) => {
@@ -188,62 +206,70 @@ export function CashSaleDialog({ onClose, onDone }: { onClose: () => void; onDon
         </p>
 
         <label className="bkmodal__field">
-          <span>Find an item</span>
+          <span>Items</span>
           <input
+            type="search"
             value={term}
             onChange={(event) => setTerm(event.target.value)}
-            placeholder={products ? 'Title or SKU' : 'Reading the shop…'}
+            placeholder={products ? 'Narrow the menu by name' : 'Reading the shop…'}
             disabled={!products || sending}
-            autoFocus
           />
         </label>
 
-        {found.length > 0 && (
-          <ul className="bkcash__found">
-            {found.map((product) => {
-              const sizes = cleanSizes(product.sizes);
-              const left = sizes ? null : onHand(product, null);
-              return (
-                <li key={product.id}>
-                  <span className="bkcash__name">
-                    {product.name}
-                    <small>
-                      {money(product.price?.amount ?? 0)}
-                      {sizes ? '' : left === null ? ' · not counted' : left === 0 ? ' · sold out' : ` · ${left} on hand`}
-                    </small>
-                  </span>
-                  {sizes ? (
-                    <span className="bkcash__sizes">
-                      {sizes.map((size) => (
-                        <button
-                          key={size.label}
-                          type="button"
-                          className="bkcash__chip"
-                          disabled={size.count <= 0}
-                          onClick={() => add(product, size.label)}
-                          aria-label={`Add ${product.name} in size ${size.label}`}
-                        >
-                          {size.label} ({size.count})
-                        </button>
-                      ))}
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      className="bkcash__chip"
-                      disabled={left === 0}
-                      onClick={() => add(product, null)}
-                      aria-label={`Add ${product.name}`}
-                    >
-                      Add
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+        {menu.length > 0 && (
+          <div className="bkcash__menu" role="group" aria-label="Item menu">
+            {menu.map((group) => (
+              <div key={group.id ?? 'unsorted'}>
+                {group.label && <p className="bkcash__group">{group.label}</p>}
+                <ul className="bkcash__found">
+                  {group.items.map((product) => {
+                    const sizes = cleanSizes(product.sizes);
+                    const left = sizes ? null : onHand(product, null);
+                    const out = sizes ? sizes.every((size) => size.count <= 0) : left === 0;
+                    return (
+                      <li key={product.id} className={out ? 'is-out' : undefined}>
+                        <span className="bkcash__name">
+                          {product.name}
+                          <small>
+                            {money(product.price?.amount ?? 0)}
+                            {sizes ? '' : left === null ? ' · not counted' : left === 0 ? ' · sold out' : ` · ${left} on hand`}
+                          </small>
+                        </span>
+                        {sizes ? (
+                          <span className="bkcash__sizes">
+                            {sizes.map((size) => (
+                              <button
+                                key={size.label}
+                                type="button"
+                                className="bkcash__chip"
+                                disabled={size.count <= 0}
+                                onClick={() => add(product, size.label)}
+                                aria-label={`Add ${product.name} in size ${size.label}`}
+                              >
+                                {size.label} ({size.count})
+                              </button>
+                            ))}
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="bkcash__chip"
+                            disabled={left === 0}
+                            onClick={() => add(product, null)}
+                            aria-label={`Add ${product.name}`}
+                          >
+                            {left === 0 ? 'Sold out' : 'Add'}
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
         )}
-        {term.trim() !== '' && products && found.length === 0 && (
+        {term.trim() !== '' && products && menu.length === 0 && (
           <p className="bkmodal__after">Nothing in the shop matches that.</p>
         )}
 
