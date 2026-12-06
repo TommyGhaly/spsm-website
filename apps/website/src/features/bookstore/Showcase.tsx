@@ -23,8 +23,10 @@ function soldOutOf(product: ShopProduct): boolean {
 
 /**
  * Everything the bookstore carries, sold out included, for the TV in the
- * bookstore. One row moving sideways without end (the homepage shelf's
- * `DragRail`), category by category, each item labelled with its category.
+ * bookstore. Two rows (see `.showcase` in globals.css) moving sideways
+ * without end on the homepage
+ * shelf's `DragRail`, category by category, each item labelled with its
+ * category.
  * The site's header and footer are hidden here.
  *
  * ---------------------------------------------------------------------------
@@ -95,7 +97,6 @@ function ShowcaseItem({ product, category }: { product: ShopProduct; category: s
         </span>
         {category && <span className="showcase__category">{category}</span>}
         <span className="book__title">{product.name}</span>
-        {product.description && <span className="book__blurb">{product.description}</span>}
       </div>
 
       <div className="book__foot">

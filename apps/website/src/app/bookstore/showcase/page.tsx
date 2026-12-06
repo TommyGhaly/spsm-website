@@ -18,7 +18,7 @@ export default async function BookstoreShowcasePage() {
   const [products, settings] = await Promise.all([getProducts(), getBookstoreConfig()]);
 
   return (
-    <PageBody>
+    <PageBody wide flush>
       <PageHeader title="Bookstore showcase" />
 
       {products.length === 0 ? (
