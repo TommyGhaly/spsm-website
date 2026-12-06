@@ -177,6 +177,27 @@ describe('interpretSquareWebhook', () => {
     ).toBeNull();
   });
 
+  it('dates a completed refund by when Square finished it', () => {
+    const update = interpretSquareWebhook(
+      event('refund.updated', {
+        refund: {
+          order_id: 'ord_1',
+          status: 'COMPLETED',
+          created_at: '2026-11-02T15:00:00Z',
+          updated_at: '2026-11-03T16:30:00Z',
+        },
+      }),
+    );
+    expect(update?.occurredAt).toBe('2026-11-03T16:30:00.000Z');
+
+    // Nothing usable sent: no time, rather than a wrong one.
+    expect(
+      interpretSquareWebhook(
+        event('refund.updated', { refund: { order_id: 'ord_1', status: 'COMPLETED', updated_at: 'soon' } }),
+      )?.occurredAt,
+    ).toBeNull();
+  });
+
   it('returns null for events we do not act on, rather than throwing', () => {
     for (const e of [
       event('inventory.count.updated', { count: {} }),

@@ -85,6 +85,13 @@ export interface OrderStatusUpdate {
   status: 'pending' | 'paid' | 'failed' | 'refunded' | 'canceled';
   /** For the `appliedEventIds` guard against replayed webhooks. */
   eventId: string;
+  /**
+   * When Square says the change happened, as an ISO string: on a completed
+   * refund, the moment the money went back. Square's own reports date a
+   * refund by this, so the bookstore metrics do too. Null when the event did
+   * not carry one.
+   */
+  occurredAt?: string | null;
 }
 
 /**

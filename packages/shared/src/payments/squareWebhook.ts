@@ -140,6 +140,9 @@ export function interpretSquareWebhook(event: VerifiedWebhookEvent): OrderStatus
       squarePaymentId: str(refund?.['payment_id']),
       status: 'refunded',
       eventId: event.eventId,
+      // A refund's `updated_at` is when it reached COMPLETED — the date
+      // Square's sales reports file it under.
+      occurredAt: isoTime(refund?.['updated_at']) ?? isoTime(refund?.['created_at']),
     };
   }
 
@@ -170,6 +173,13 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null;
+}
+
+/** A timestamp Square sent, or null when it is missing or not a real time. */
+function isoTime(value: unknown): string | null {
+  const text = str(value);
+  if (!text || Number.isNaN(Date.parse(text))) return null;
+  return new Date(text).toISOString();
 }
 
 function str(value: unknown): string | null {

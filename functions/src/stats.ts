@@ -1,6 +1,6 @@
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { onRequest } from 'firebase-functions/v2/https';
-import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore, Timestamp, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import {
   COLLECTIONS,
   dayKey,
@@ -92,27 +92,12 @@ export async function rollupDay(day: string): Promise<void> {
     .where('createdAt', '<', Timestamp.fromDate(end))
     .get();
 
-  const orders: RollupOrder[] = ordersSnapshot.docs.map((doc) => {
-    const order = doc.data() as Order;
-    return {
-      contactEmail: order.contactEmail ?? '',
-      status: order.status,
-      shipping: Boolean(order.shipping),
-      total: order.total ?? { amount: 0 },
-      lineItems: order.lineItems ?? [],
-      day,
-      // The parts, where the order recorded them — see `splitOrderTotal`.
-      subtotal: order.subtotal ?? null,
-      tax: order.tax ?? null,
-      shippingCents: order.shippingCents ?? null,
-      handlingCents: order.handlingCents ?? null,
-      shippingService: order.shippingService ?? null,
-    };
-  });
+  const orders = ordersSnapshot.docs.map((doc) => toRollupOrder(doc.data() as Order, day));
+  const refunds = await refundsWithin(start, end, ordersSnapshot.docs, day);
 
   const priorBuyerEmails = await buyersBefore(start);
 
-  const rolled = rollupBookstore({ period: 'day', key: day, events, orders, priorBuyerEmails });
+  const rolled = rollupBookstore({ period: 'day', key: day, events, orders, refunds, priorBuyerEmails });
   await statsRef('day', day).set(
     { ...rolled, computedAt: FieldValue.serverTimestamp() },
     // Overwrite rather than merge: a merge would keep a product that has since
@@ -147,6 +132,85 @@ export async function rollupMonth(month: string): Promise<void> {
     { ...merged, computedAt: FieldValue.serverTimestamp() },
     { merge: false },
   );
+}
+
+/** The slice of an order the rollup reads. */
+function toRollupOrder(order: Order, day: string): RollupOrder {
+  return {
+    contactEmail: order.contactEmail ?? '',
+    status: order.status,
+    shipping: Boolean(order.shipping),
+    total: order.total ?? { amount: 0 },
+    lineItems: order.lineItems ?? [],
+    day,
+    // The parts, where the order recorded them — see `splitOrderTotal`.
+    subtotal: order.subtotal ?? null,
+    tax: order.tax ?? null,
+    shippingCents: order.shippingCents ?? null,
+    handlingCents: order.handlingCents ?? null,
+    shippingService: order.shippingService ?? null,
+  };
+}
+
+/**
+ * When an order's refund counts, or null for an order that was not refunded.
+ *
+ * Square files a refund on the day the money went back, so that comes first.
+ * Orders refunded before `refundCompletedAt` was recorded fall back to when
+ * staff asked for the refund — usually the same day — and, refunded straight
+ * in Square's dashboard with no record of either, to the day of the sale.
+ */
+function refundTime(order: Order): Date | null {
+  if (order.status !== 'refunded') return null;
+  for (const candidate of [order.refundCompletedAt, order.refund?.refundedAt, order.createdAt]) {
+    if (candidate instanceof Timestamp) return candidate.toDate();
+  }
+  return null;
+}
+
+/**
+ * The refunded orders whose refund falls inside `[start, end)`, whenever they
+ * were sold.
+ *
+ * Fetched apart from the day's sales because a refund rarely shares a day with
+ * its sale: the order refunded this afternoon was bought last month, and is in
+ * none of today's `createdAt` window. Counting it here, on today, is what lets
+ * the two-day rewrite pick up every refund — counted on the day of the sale, a
+ * refund to an order older than that never reached the figures at all until
+ * somebody pressed refresh.
+ *
+ * Two range queries, one per timestamp `refundTime` reads, each served by the
+ * automatic single-field index. `sold` covers the last fallback: orders with
+ * neither, which can only count on the day they were bought.
+ */
+async function refundsWithin(
+  start: Date,
+  end: Date,
+  sold: readonly QueryDocumentSnapshot[],
+  day: string,
+): Promise<RollupOrder[]> {
+  const orders = getFirestore().collection(COLLECTIONS.orders);
+  const within = (field: string) =>
+    orders
+      .where(field, '>=', Timestamp.fromDate(start))
+      .where(field, '<', Timestamp.fromDate(end))
+      .get();
+  const [completed, requested] = await Promise.all([
+    within('refundCompletedAt'),
+    within('refund.refundedAt'),
+  ]);
+
+  const found = new Map<string, Order>();
+  for (const doc of [...completed.docs, ...requested.docs, ...sold]) {
+    found.set(doc.id, doc.data() as Order);
+  }
+
+  const refunds: RollupOrder[] = [];
+  for (const order of found.values()) {
+    const at = refundTime(order);
+    if (at && at >= start && at < end) refunds.push(toRollupOrder(order, day));
+  }
+  return refunds;
 }
 
 /**

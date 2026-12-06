@@ -115,6 +115,21 @@ export interface RollupInput {
    * know that. The caller reads the running set; this function only counts.
    */
   priorBuyerEmails?: ReadonlySet<string>;
+  /**
+   * The refunded orders whose refund belongs to this period.
+   *
+   * Square's reports put a sale on the day it was paid and its refund on the
+   * day the money went back — so a book sold in March and refunded in May is
+   * March's sale and May's refund, and neither month's figure moves later. The
+   * caller picks these by refund time (see `rollupDay`), which is why they are
+   * a list of their own rather than read off `orders`: the order that was sold
+   * is usually not in this period's `orders` at all.
+   *
+   * Omitted, the refunded orders among `orders` are counted here instead — a
+   * refund on the day of its sale, which is what an order with no recorded
+   * refund time can best be given.
+   */
+  refunds?: readonly RollupOrder[];
 }
 
 /**
@@ -125,7 +140,8 @@ export interface RollupInput {
  * facts stay true after the refund. Dropping it from revenue would make the
  * dashboard disagree with Square's own reports, which is the one thing a parish
  * treasurer will notice. The refund is reported alongside as its own number, so
- * net is `revenue - refunded` and both halves are visible.
+ * net is `revenue - refunded` and both halves are visible — each in the period
+ * it happened, which for the refund is `input.refunds`.
  */
 const SOLD_STATUSES = new Set(['paid', 'refunded']);
 
@@ -228,12 +244,6 @@ export function rollupBookstore(input: RollupInput): Omit<BookstoreStats, 'compu
       row.cents += parts.postageCents + parts.handlingCents;
     }
 
-    if (order.status === 'refunded') {
-      totals.refundedOrders += 1;
-      totals.refunded += order.total.amount;
-      // Refunds are whole-order, so the tax on it went back too.
-      totals.refundedTaxCents += parts.taxCents;
-    }
 
     const email = order.contactEmail.trim().toLowerCase();
     if (email) {
@@ -270,6 +280,16 @@ export function rollupBookstore(input: RollupInput): Omit<BookstoreStats, 'compu
       const unit = line.unitPrice?.amount;
       if (typeof unit === 'number') stats.revenue += unit * quantity;
     }
+  }
+
+  const refunds = input.refunds ?? input.orders.filter((order) => order.status === 'refunded');
+  for (const order of refunds) {
+    if (order.status !== 'refunded') continue;
+    totals.refundedOrders += 1;
+    totals.refunded += order.total.amount;
+    // Refunds are whole-order, so the tax on it went back too — and Square
+    // takes it off the tax due in the period of the refund, as this does.
+    totals.refundedTaxCents += splitOrderTotal(order).taxCents;
   }
 
   return {

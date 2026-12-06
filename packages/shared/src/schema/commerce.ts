@@ -323,6 +323,15 @@ export interface Order extends AuditFields {
    * erase a real refund on a retry. See the note there.
    */
   refund?: OrderRefund | null;
+
+  /**
+   * When Square finished the refund — the moment the money went back, not the
+   * moment staff asked for it (that is `refund.refundedAt`). Written by the
+   * webhook as the order turns `refunded`, whether the refund was made here or
+   * in Square's own dashboard. The metrics count a refund on this day, as
+   * Square's reports do. Absent on orders refunded before it was recorded.
+   */
+  refundCompletedAt?: Timestamped;
 }
 
 export interface OrderFulfilledBy {

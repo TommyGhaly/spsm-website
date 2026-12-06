@@ -394,7 +394,7 @@ function Report({
           <Tile
             label="Refunded"
             value={money(t.refunded)}
-            note={`${t.refundedOrders} of them · net ${money(t.revenue - t.refunded)}`}
+            note={`${t.refundedOrders} ${t.refundedOrders === 1 ? 'order' : 'orders'} refunded in this period · net ${money(t.revenue - t.refunded)}`}
           />
         )}
         {/* Only once there is an order to collect. Before that it is "0 / 0"

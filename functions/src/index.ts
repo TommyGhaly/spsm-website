@@ -2,7 +2,13 @@ import { onRequest } from 'firebase-functions/v2/https';
 import { BUDGETS, CAPS, throttled } from './rateLimit.js';
 import { defineSecret } from 'firebase-functions/params';
 import { initializeApp } from 'firebase-admin/app';
-import { FieldValue, getFirestore, type DocumentReference, type DocumentSnapshot } from 'firebase-admin/firestore';
+import {
+  FieldValue,
+  getFirestore,
+  Timestamp,
+  type DocumentReference,
+  type DocumentSnapshot,
+} from 'firebase-admin/firestore';
 import {
   COLLECTIONS,
   interpretSquareWebhook,
@@ -549,6 +555,15 @@ async function applyOrderUpdate(
     tx.update(ref, {
       status: update.status,
       ...(releasing ? { stockHeld: false } : {}),
+      // Square's time where it sent one, so a webhook redelivered hours later
+      // still dates the refund when it happened; the server clock otherwise.
+      ...(update.status === 'refunded'
+        ? {
+            refundCompletedAt: update.occurredAt
+              ? Timestamp.fromDate(new Date(update.occurredAt))
+              : FieldValue.serverTimestamp(),
+          }
+        : {}),
       // Only when the event carried one. `interpretSquareWebhook` returns null
       // for a payment with no id, and writing that null over a good value would
       // erase the field the refund lookup above depends on — the failure would

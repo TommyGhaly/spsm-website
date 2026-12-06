@@ -130,6 +130,41 @@ describe('rollupBookstore — orders', () => {
     });
   });
 
+  /*
+   * Square files a refund on the day the money went back, not the day of the
+   * sale. Given this period's refunds, the rollup counts those and only those:
+   * the sale stays where it was, and the refund lands where Square puts it.
+   */
+  it('counts refunds in the period they happened, apart from the sale', () => {
+    const soldEarlier = order({ status: 'refunded', total: { amount: 900 } });
+    const stats = rollupBookstore({
+      period: 'day',
+      key: DAY,
+      events: [],
+      // Sold today and refunded on a later day: today's sale, not today's refund.
+      orders: [order({ status: 'refunded' })],
+      // Sold on an earlier day, refunded today.
+      refunds: [soldEarlier],
+    });
+    expect(stats.totals).toMatchObject({
+      orders: 1,
+      revenue: 2500,
+      refundedOrders: 1,
+      refunded: 900,
+    });
+  });
+
+  it('counts nothing as refunded on a day with no refunds', () => {
+    const stats = rollupBookstore({
+      period: 'day',
+      key: DAY,
+      events: [],
+      orders: [order({ status: 'refunded' })],
+      refunds: [],
+    });
+    expect(stats.totals).toMatchObject({ orders: 1, revenue: 2500, refundedOrders: 0, refunded: 0 });
+  });
+
   it('splits shipped from collected', () => {
     const stats = roll([], [order({ shipping: true }), order(), order()]);
     expect(stats.totals).toMatchObject({ shippedOrders: 1, pickupOrders: 2 });
