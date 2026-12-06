@@ -42923,6 +42923,28 @@ body.is-camp-dragging {
 
 /* ---- the showcase (/bookstore/showcase) -------------------------------- */
 
+/* A TV page: none of the site's furniture, no pointer, and the shelf fills
+   the screen. */
+body:has(.showcase) .masthead,
+body:has(.showcase) .footer,
+body:has(.showcase) .skip-link {
+  display: none;
+}
+
+body:has(.showcase) {
+  cursor: none;
+}
+
+.showcase {
+  padding-block: var(--space-lg, 1.6rem);
+  transition: opacity 700ms ease;
+}
+
+.showcase.is-fading {
+  opacity: 0;
+}
+
+
 .showcase__body {
   display: grid;
   gap: var(--space-xs, 0.4rem);
