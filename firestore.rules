@@ -1222,9 +1222,10 @@ service cloud.firestore {
       allow read: if hasScreen('forms');
 
       /*
-       * Two forms cannot be deleted, by anybody, ever.
+       * Three forms cannot be deleted, by anybody, ever.
        *
-       * `contact` and `vehicle-registration` are addressed from outside this
+       * `contact`, `vehicle-registration` and `suggestions` (a QR card in the
+       * narthex) are addressed from outside this
        * codebase: an NFC tag and a printed card in the car park point at one,
        * and every "ask the church office" link on the site — plus the parish's
        * own stationery — points at the other. Neither can be corrected by
@@ -1247,7 +1248,7 @@ service cloud.firestore {
        */
       allow create, update: if hasScreen('forms');
       allow delete: if hasScreen('forms')
-        && !(formId in ['contact', 'vehicle-registration']);
+        && !(formId in ['contact', 'vehicle-registration', 'suggestions']);
     }
 
     match /formSubmissions/{submissionId} {

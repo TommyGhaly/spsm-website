@@ -281,7 +281,7 @@ function Settings({
         />
         <small>
           /forms/{draft.slug || '…'}
-          {builtIn && ' — fixed. The car park tags and the church’s own links use it.'}
+          {builtIn && ' — fixed. Printed tags, cards and the church’s own links use it.'}
         </small>
       </label>
 

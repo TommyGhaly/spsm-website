@@ -191,7 +191,7 @@ beforeAll(async () => {
     });
     // The two the church always has, and one that is ordinary paperwork. The
     // difference between them is asserted below — it is a rule, not a UI habit.
-    for (const id of ['contact', 'vehicle-registration', 'festival-stall']) {
+    for (const id of ['contact', 'vehicle-registration', 'suggestions', 'festival-stall']) {
       await setDoc(doc(db, `forms/${id}`), {
         slug: id,
         title: id,
@@ -327,6 +327,7 @@ describe('the forms grant', () => {
     const db = asServant(env, 'forms-servant').firestore();
     await assertFails(deleteDoc(doc(db, 'forms/contact')));
     await assertFails(deleteDoc(doc(db, 'forms/vehicle-registration')));
+    await assertFails(deleteDoc(doc(db, 'forms/suggestions')));
     // Not even the superadmin, who is the one account that walks through
     // everything else in this file.
     await assertFails(deleteDoc(doc(asSuper(env).firestore(), 'forms/contact')));

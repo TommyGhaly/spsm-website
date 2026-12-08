@@ -375,8 +375,9 @@ describe('problems are tied to their fields', () => {
  * asks different questions depending on the state of the network.
  */
 describe('the built-in forms', () => {
-  it('names exactly the two addresses printed outside this codebase', () => {
-    expect(BUILT_IN_FORM_IDS).toEqual(['contact', 'vehicle-registration']);
+  it('names exactly the three addresses printed outside this codebase', () => {
+    expect(BUILT_IN_FORM_IDS).toEqual(['contact', 'vehicle-registration', 'suggestions']);
+    expect(isBuiltInForm('suggestions')).toBe(true);
     expect(isBuiltInForm('contact')).toBe(true);
     expect(isBuiltInForm('vehicle-registration')).toBe(true);
     expect(isBuiltInForm('van-request')).toBe(false);
@@ -427,6 +428,25 @@ describe('the built-in forms', () => {
       email: 'a@b.co',
       phone: null,
     });
+  });
+
+  it('lets a suggestion stay anonymous, and asks for an email only for a reply', () => {
+    const form = parseFormDefinition('suggestions', builtInForm('suggestions'));
+    const base = { topic: 'events-community', suggestion: 'More fellowship meals.' };
+    const problems = (answers: Record<string, string>) =>
+      validateSubmissionFields(form, answers).map((problem) => problem.key);
+
+    // Anonymous, no reply wanted: valid with no name and no email.
+    expect(problems({ ...base, followUp: 'no-thank-you' })).toEqual([]);
+
+    // A reply wanted with nowhere to send it is the one thing refused.
+    expect(problems({ ...base, followUp: 'yes-please' })).toEqual(['email']);
+    expect(problems({ ...base, followUp: 'yes-please', email: 'a@b.co' })).toEqual([]);
+
+    // "Other" asks what it is about; a named topic does not.
+    expect(problems({ ...base, topic: 'other', followUp: 'no-thank-you' })).toEqual([
+      'otherTopic',
+    ]);
   });
 
   it('keeps the vehicle registration pointed at Taksis and free of fields', () => {

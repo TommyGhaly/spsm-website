@@ -1,10 +1,10 @@
 import { NO_PAYMENT, type FormDraft, type FormField, type FormFieldType } from './forms.js';
 
 /**
- * The two forms the church always has.
+ * The three forms the church always has.
  *
  * ---------------------------------------------------------------------------
- * Why these two are code and every other form is data.
+ * Why these three are code and every other form is data.
  *
  * The whole point of the builder on /forms is that the office adds a form
  * without a deploy, and a hardcoded list is what that work exists to remove. So
@@ -18,6 +18,7 @@ import { NO_PAYMENT, type FormDraft, type FormField, type FormFieldType } from '
  *                          including the one at the bottom of the forms hub
  *                          itself, and the address on the parish's own
  *                          stationery.
+ *   suggestions          — the QR card in the narthex.
  *
  * A form whose address is printed on a physical object cannot be a document
  * somebody can delete from a drawer at eleven at night. What that costs is
@@ -45,7 +46,7 @@ import { NO_PAYMENT, type FormDraft, type FormField, type FormFieldType } from '
  */
 
 /** The document ids — which are also the slugs, and also the URLs. */
-export const BUILT_IN_FORM_IDS = ['contact', 'vehicle-registration'] as const;
+export const BUILT_IN_FORM_IDS = ['contact', 'vehicle-registration', 'suggestions'] as const;
 export type BuiltInFormId = (typeof BUILT_IN_FORM_IDS)[number];
 
 /**
@@ -275,12 +276,73 @@ function contact(): FormDraft {
   };
 }
 
+/**
+ * The suggestion box.
+ *
+ * Built in for the reason the other two are: its address goes on a printed QR
+ * card in the narthex, and a card cannot be corrected by editing a file.
+ *
+ * Anonymous by default. A suggestion box that asks for your name first is a
+ * box people only use for compliments, so name and email are optional, and the
+ * email only appears once somebody says they want a reply — at which point it
+ * is required, because "please follow up" with nowhere to follow up to is the
+ * one answer the office can do nothing with. `showWhen` is what makes that
+ * conditional `required` work: a hidden field is never validated.
+ */
+function suggestions(): FormDraft {
+  return {
+    ...base(),
+    slug: 'suggestions',
+    title: 'Suggestion box',
+    blurb:
+      'An idea for the church, or something we could do better. You can leave your name off.',
+    icon: 'megaphone',
+    image: '/img/stock-gathering-1000.webp',
+    order: 2,
+    kind: 'native',
+    fields: [
+      field('topic', 'select', 'What is your suggestion about?', {
+        required: true,
+        options: options(
+          'Liturgy & services',
+          'Youth & Sunday school',
+          'Facilities & parking',
+          'Events & community',
+          'Other',
+        ),
+      }),
+      field('otherTopic', 'shortText', 'What is it about?', {
+        required: true,
+        showWhen: { field: 'topic', test: 'equals', value: 'other' },
+      }),
+      field('suggestion', 'longText', 'Your suggestion', {
+        required: true,
+        placeholder: 'What would you like the church to start, stop, or do differently?',
+      }),
+      field('name', 'shortText', 'Your name', {
+        help: 'Optional. Leave it blank to stay anonymous.',
+      }),
+      field('followUp', 'radio', 'Would you like someone to follow up with you?', {
+        required: true,
+        options: options('No, thank you', 'Yes, please'),
+      }),
+      field('email', 'email', 'Email address', {
+        required: true,
+        help: 'Where the church will reply.',
+        showWhen: { field: 'followUp', test: 'equals', value: 'yes-please' },
+      }),
+    ],
+    confirmationMessage: 'Thank you — your suggestion has reached the church.',
+  };
+}
+
 /** The built-in defaults, in hub order. Fresh objects each call — a caller that
     edits one must not be editing every other caller's copy. */
 export function builtInForms(): { id: BuiltInFormId; draft: FormDraft }[] {
   return [
     { id: 'contact', draft: contact() },
     { id: 'vehicle-registration', draft: vehicleRegistration() },
+    { id: 'suggestions', draft: suggestions() },
   ];
 }
 

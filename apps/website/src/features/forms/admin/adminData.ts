@@ -96,8 +96,8 @@ export async function deleteForm(id: string): Promise<void> {
    */
   if (isBuiltInForm(id)) {
     throw new Error(
-      'The contact form and the vehicle registration are permanent — the church’s own ' +
-        'links and the car park tags point at them. Close it to submissions instead.',
+      'The contact form, the vehicle registration and the suggestion box are permanent — the ' +
+        'church’s own links, the car park tags and the QR card point at them. Close it to submissions instead.',
     );
   }
   await deleteDoc(doc(db(), COLLECTIONS.forms, id));
