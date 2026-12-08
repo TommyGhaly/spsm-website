@@ -51,7 +51,7 @@
  * ---------------------------------------------------------------------------
  */
 
-/** The eight experiences, in the order the sticker sheet prints them. */
+/** The nine experiences, in the order the sticker sheet prints them. */
 export const NFC_SLUGS = [
   'give',
   'schedule',
@@ -61,6 +61,7 @@ export const NFC_SLUGS = [
   'bookstore',
   'forms',
   'photos',
+  'suggestions',
 ] as const;
 
 export type NfcSlug = (typeof NFC_SLUGS)[number];
@@ -75,6 +76,7 @@ export const NFC_SLUG_LABELS: Readonly<Record<NfcSlug, string>> = {
   bookstore: 'Bookstore',
   forms: 'Church Forms',
   photos: 'Send a Photograph',
+  suggestions: 'Suggestions',
 };
 
 /** How the tap opened. See the header. */
@@ -160,6 +162,7 @@ export const NFC_FUNNELS: Readonly<Record<NfcSlug, readonly NfcAction[]>> = {
   bookstore: ['cartAdd', 'checkoutStart', 'paid'],
   forms: ['formOpen', 'formSubmit', 'paid'],
   photos: ['photoSent'],
+  suggestions: ['formOpen', 'formSubmit'],
 };
 
 /** Where tag-attributed money was taken. Tithe.ly's is never visible here. */

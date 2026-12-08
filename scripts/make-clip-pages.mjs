@@ -1,5 +1,5 @@
 /**
- * The eight App Clip fallback pages, written from one template.
+ * The nine App Clip fallback pages, written from one template.
  *
  * ---------------------------------------------------------------------------
  * `public/c/<slug>.html`, one per experience in
@@ -184,6 +184,20 @@ const EXPERIENCES = [
      * clip does, and offers the rest.
      */
     resolve: 'mainSection',
+  },
+  {
+    slug: 'suggestions',
+    title: 'Suggestions',
+    blurb: 'Share a suggestion with the church.',
+    /*
+     * Straight to `/forms/suggestions`, and that is the point of this tag.
+     * `/c/forms` follows `config/forms.nfcFormSlug`, which the office can
+     * change; this one is fixed in code, here and in the app and clip, so the
+     * sticker by the suggestions box always opens the suggestions form.
+     */
+    body: 'Tell the church what you think. No account needed.',
+    action: 'Make a suggestion',
+    sitePath: '/forms/suggestions',
   },
 ];
 
