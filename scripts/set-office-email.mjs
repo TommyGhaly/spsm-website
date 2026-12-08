@@ -2,18 +2,21 @@
  * Point everything that emails the church office at the office's address.
  *
  * ---------------------------------------------------------------------------
- * Three documents hold a copy of one address, and none of them started with it.
+ * Four documents hold a copy of one address, and none of them started with it.
  *
  * `config/parish.email` is the address the church gave — it is what /contact
  * prints, and it is the source this script copies *from*. Two other documents
  * hold their own copy, because each is edited by different people for different
- * reasons, and both were left empty:
+ * reasons, and all were left empty:
  *
  *   forms/contact.notifyEmails    who is emailed when somebody writes to the
  *                                 office. Empty means **nobody is told** — the
  *                                 submission is stored and that is all. See the
  *                                 `notifyEmails.length > 0` test in
  *                                 functions/src/forms/email.ts.
+ *   forms/suggestions.notifyEmails
+ *                                 the same, for the suggestion box — the other
+ *                                 form written to the office as a whole.
  *   config/bookstore.orderEmail   the address a buyer is told to write to if
  *                                 their order is wrong. Empty means the receipt
  *                                 says "contact the church office" and names
@@ -176,6 +179,39 @@ if (!contact) {
   }
 }
 
+/* ── the suggestion box ─────────────────────────────────────────────────── */
+
+/*
+ * The other form addressed to the office as a whole rather than to whoever
+ * runs one ministry, so it is the office's address by default too.
+ *
+ * Only `notifyEmails`. No sender's copy: the box is anonymous unless somebody
+ * asks for a reply, and its built-in default deliberately sends none.
+ */
+const suggestions = await read('forms/suggestions');
+
+if (!suggestions) {
+  console.log('  · forms/suggestions — not stored yet. Run `node scripts/seed-forms.mjs --only suggestions --write` first.');
+} else {
+  const notify = (suggestions.fields?.notifyEmails?.arrayValue?.values ?? [])
+    .map((value) => value.stringValue)
+    .filter(Boolean);
+
+  if (notify.length === 0) {
+    console.log(`  + forms/suggestions.notifyEmails — [${office}]`);
+    pending += 1;
+    if (write) {
+      await patch('forms/suggestions', {
+        notifyEmails: { arrayValue: { values: [{ stringValue: office }] } },
+      });
+    }
+  } else if (notify.includes(office)) {
+    console.log(`  = forms/suggestions.notifyEmails — already tells ${office}`);
+  } else {
+    console.log(`  ! forms/suggestions.notifyEmails — keeps [${notify.join(', ')}]`);
+  }
+}
+
 /* ── the bookstore receipt ──────────────────────────────────────────────── */
 
 const bookstore = await read('config/bookstore');
@@ -216,7 +252,7 @@ if (list.ok) {
   const silent = [];
   for (const document of (await list.json()).documents ?? []) {
     const id = document.name.split('/').pop();
-    if (id === 'contact') continue;
+    if (id === 'contact' || id === 'suggestions') continue;
     const kind = document.fields?.kind?.stringValue ?? 'native';
     const notify = document.fields?.notifyEmails?.arrayValue?.values ?? [];
     if (notify.length > 0) continue;
