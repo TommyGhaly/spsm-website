@@ -38,6 +38,10 @@
  * Usage:
  *   node scripts/seed-forms.mjs              # dry run
  *   node scripts/seed-forms.mjs -- --write   # apply
+ *   node scripts/seed-forms.mjs -- --only suggestions --write
+ *                                            # one form, leaving the rest alone —
+ *                                            # for a form added after the others
+ *                                            # were seeded (or deliberately deleted)
  */
 import { accessToken, documentUrl, toFieldMap } from './lib/firestore-rest.mjs';
 import { seedForms } from './lib/form-definitions.mjs';
@@ -56,7 +60,14 @@ const authHeader = { Authorization: `Bearer ${accessToken()}` };
 
 /* ------------------------------------------------------------------------ */
 
-const FORMS = seedForms();
+const onlyAt = process.argv.indexOf('--only');
+const only = onlyAt === -1 ? null : process.argv[onlyAt + 1];
+const FORMS = seedForms().filter((form) => !only || form.slug === only);
+
+if (only && FORMS.length === 0) {
+  console.error(`No form with the slug "${only}".`);
+  process.exit(1);
+}
 
 /* ------------------------------------------------------------------------ */
 
