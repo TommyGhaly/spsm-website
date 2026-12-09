@@ -297,7 +297,7 @@ function suggestions(): FormDraft {
     blurb:
       'The SPSM Church Board has set up a digital medium for parishioners where they can voice their concerns and suggestions to the church. If you would like a personal response, please provide your name, email and phone number. You can also choose to send your comments anonymously.',
     icon: 'megaphone',
-    image: '/img/hero-glass-1000.webp',
+    image: '/img/stock-suggestion-box-1000.webp',
     order: 2,
     kind: 'native',
     fields: [

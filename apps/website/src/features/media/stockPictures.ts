@@ -32,6 +32,7 @@ export const STOCK_PICTURES: readonly PictureChoice[] = [
   { value: '/img/stock-gathering-1000.webp', label: 'Gathering' },
   { value: '/img/stock-camp-1000.webp', label: 'Summer camp' },
   { value: '/img/stock-office-1000.webp', label: 'Office desk' },
+  { value: '/img/stock-suggestion-box-1000.webp', label: 'Suggestion box' },
   { value: '/img/home-sanctuary-1000.webp', label: 'The sanctuary (ours)' },
   { value: '/img/cross-coptic-360.webp', label: 'Coptic cross (ours)' },
   { value: '/img/hero-glass-1000.webp', label: 'Stained glass' },
