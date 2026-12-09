@@ -295,41 +295,41 @@ function suggestions(): FormDraft {
     slug: 'suggestions',
     title: 'Suggestion box',
     blurb:
-      'An idea for the church, or something we could do better. You can leave your name off.',
+      'The SPSM Church Board has set up a digital medium for parishioners where they can voice their concerns and suggestions to the church. If you would like a personal response, please provide your name, email and phone number. You can also choose to send your comments anonymously.',
     icon: 'megaphone',
-    image: '/img/stock-gathering-1000.webp',
+    image: '/img/hero-glass-1000.webp',
     order: 2,
     kind: 'native',
     fields: [
-      field('topic', 'select', 'What is your suggestion about?', {
+      field('suggestion', 'longText', 'Your concern or suggestion', {
         required: true,
-        options: options(
-          'Liturgy & services',
-          'Youth & Sunday school',
-          'Facilities & parking',
-          'Events & community',
-          'Other',
-        ),
       }),
-      field('otherTopic', 'shortText', 'What is it about?', {
+      /*
+       * The option values are the ones the first version stored, written out
+       * so the new labels do not re-slug them: earlier submissions keep
+       * matching, and so does every `showWhen` below.
+       */
+      field('followUp', 'radio', 'Would you like a personal response?', {
         required: true,
-        showWhen: { field: 'topic', test: 'equals', value: 'other' },
-      }),
-      field('suggestion', 'longText', 'Your suggestion', {
-        required: true,
-        placeholder: 'What would you like the church to start, stop, or do differently?',
+        options: [
+          { value: 'no-thank-you', label: 'No, send it anonymously', priceCents: 0 },
+          { value: 'yes-please', label: 'Yes, please contact me', priceCents: 0 },
+        ],
       }),
       field('name', 'shortText', 'Your name', {
-        help: 'Optional. Leave it blank to stay anonymous.',
-      }),
-      field('followUp', 'radio', 'Would you like someone to follow up with you?', {
         required: true,
-        options: options('No, thank you', 'Yes, please'),
+        showWhen: { field: 'followUp', test: 'equals', value: 'yes-please' },
       }),
       field('email', 'email', 'Email address', {
         required: true,
-        help: 'Where the church will reply.',
         showWhen: { field: 'followUp', test: 'equals', value: 'yes-please' },
+      }),
+      field('phone', 'phone', 'Phone number', {
+        required: true,
+        showWhen: { field: 'followUp', test: 'equals', value: 'yes-please' },
+      }),
+      field('closing', 'heading', 'Thank you', {
+        help: 'The SPSM Church Board will make every effort to reply expeditiously. Thank you for your input. May God bless your zeal and open our hearts to His will for the glory of His name.',
       }),
     ],
     confirmationMessage: 'Thank you — your suggestion has reached the church.',

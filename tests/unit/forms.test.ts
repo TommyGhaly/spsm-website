@@ -430,23 +430,26 @@ describe('the built-in forms', () => {
     });
   });
 
-  it('lets a suggestion stay anonymous, and asks for an email only for a reply', () => {
+  it('lets a suggestion stay anonymous, and asks for name, email and phone for a reply', () => {
     const form = parseFormDefinition('suggestions', builtInForm('suggestions'));
-    const base = { topic: 'events-community', suggestion: 'More fellowship meals.' };
+    const base = { suggestion: 'More fellowship meals.' };
     const problems = (answers: Record<string, string>) =>
       validateSubmissionFields(form, answers).map((problem) => problem.key);
 
-    // Anonymous, no reply wanted: valid with no name and no email.
+    // Anonymous, no reply wanted: valid with no contact details at all.
     expect(problems({ ...base, followUp: 'no-thank-you' })).toEqual([]);
 
-    // A reply wanted with nowhere to send it is the one thing refused.
-    expect(problems({ ...base, followUp: 'yes-please' })).toEqual(['email']);
-    expect(problems({ ...base, followUp: 'yes-please', email: 'a@b.co' })).toEqual([]);
-
-    // "Other" asks what it is about; a named topic does not.
-    expect(problems({ ...base, topic: 'other', followUp: 'no-thank-you' })).toEqual([
-      'otherTopic',
-    ]);
+    // A personal response needs all three ways to reach the person.
+    expect(problems({ ...base, followUp: 'yes-please' })).toEqual(['name', 'email', 'phone']);
+    expect(
+      problems({
+        ...base,
+        followUp: 'yes-please',
+        name: 'Mina',
+        email: 'a@b.co',
+        phone: '508-555-0100',
+      }),
+    ).toEqual([]);
   });
 
   it('keeps the vehicle registration pointed at Taksis and free of fields', () => {
