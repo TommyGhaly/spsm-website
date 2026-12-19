@@ -287,6 +287,7 @@ export const calendar = onRequest(
       // `parish` and cannot be hidden behind the servants gate.
       occurrences.push(...(await readBreeze(config.parishEmbedUrl, 'parish', from, to)));
 
+      let servantsRead = false;
       if (scope === 'servants') {
         if (config.embedUrl === '') {
           // Not fatal. A servant asked for the servants calendar and there is
@@ -294,7 +295,24 @@ export const calendar = onRequest(
           // schedule, and `includesServants` below tells them what happened.
           console.warn('[calendar] scope=servants asked for, but no servants embedUrl is set.');
         } else {
-          occurrences.push(...(await readBreeze(config.embedUrl, 'servants', from, to)));
+          /*
+           * Not fatal either, for the same reason. The parish schedule is
+           * already read and is everybody's; a fault in the private half must
+           * not take it away from the servants who asked for both. Until
+           * December 2026 it did — one servants category Breeze answered
+           * oddly turned every signed-in reader's calendar into a 502 while
+           * the anonymous one worked. `includesServants: false` is the honest
+           * answer, and the page already has words for it.
+           */
+          try {
+            occurrences.push(...(await readBreeze(config.embedUrl, 'servants', from, to)));
+            servantsRead = true;
+          } catch (error) {
+            console.error(
+              '[calendar] the servants calendar could not be read; answering with the parish schedule alone:',
+              error,
+            );
+          }
         }
       }
 
@@ -303,10 +321,13 @@ export const calendar = onRequest(
         to,
         timeZone: PARISH_TIME_ZONE,
         occurrences: sortOccurrences(dedupeOccurrences(occurrences)),
-        includesServants: scope === 'servants' && config.embedUrl !== '',
+        includesServants: servantsRead,
       };
 
-      remember(key, feed);
+      // A servants read that fell back to the parish alone is not remembered,
+      // so the next request tries Breeze again rather than serving the gap
+      // for the life of the cache.
+      if (scope !== 'servants' || servantsRead) remember(key, feed);
       res.set('Cache-Control', cacheControl);
       res.status(200).json(feed);
     } catch (error) {
@@ -413,11 +434,14 @@ async function readBreeze(
       );
     }
 
-    if (!Array.isArray(raw)) {
-      throw new Error(`Breeze sent a ${typeof raw} rather than a list of events (${source}).`);
+    const entries = eventList(raw);
+    if (entries === null) {
+      throw new Error(
+        `Breeze sent ${describeShape(raw)} rather than a list of events (${source} category ${categoryId}).`,
+      );
     }
 
-    for (const entry of raw) {
+    for (const entry of entries) {
       // `breezeOccurrence` is what drops Breeze's `metadata` — forty-odd keys
       // of internal state including the email address of whichever member of
       // staff last saved the event. It never reaches this array, so it cannot
@@ -428,4 +452,43 @@ async function readBreeze(
   }
 
   return occurrences;
+}
+
+/**
+ * The events in one Breeze answer, or null when it is not a list of them.
+ *
+ * Usually a JSON array. Breeze is PHP, and PHP writes an array as a JSON
+ * *object* — `{"3": {...}, "7": {...}}` — whenever its keys are not 0, 1, 2… in
+ * order, which is what a list looks like after the server has filtered entries
+ * out of it. The events are all there, just keyed; so an object whose values
+ * are all objects is read as a list of them, and an empty one as an empty
+ * list.
+ *
+ * And `null` is an empty category. Breeze answers a category with nothing in
+ * the asked-for range with a bare `null` rather than `[]` — seen on the
+ * servants calendar in December 2026, where one quiet category was enough to
+ * discard every other servants category with it. A refused request does not
+ * look like this: Breeze refuses with an HTML page, which the parse above
+ * already rejects.
+ *
+ * Anything else — `{"error": "…"}`, a string, a number — is still refused,
+ * for the reason the HTML check refuses: it is not a calendar.
+ */
+function eventList(raw: unknown): unknown[] | null {
+  if (raw === null) return [];
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw !== 'object' || raw === null) return null;
+  const values = Object.values(raw);
+  return values.every((value) => typeof value === 'object' && value !== null) ? values : null;
+}
+
+/**
+ * What came back, for the log, without the content — an event carries staff
+ * details, and an error object's keys are what a developer needs.
+ */
+function describeShape(raw: unknown): string {
+  if (raw === null) return 'null';
+  if (typeof raw !== 'object') return `a ${typeof raw}`;
+  const keys = Object.keys(raw);
+  return `an object with keys [${keys.slice(0, 8).join(', ')}${keys.length > 8 ? ', …' : ''}]`;
 }
