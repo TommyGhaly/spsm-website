@@ -185,32 +185,38 @@ export interface BreezeEventSource {
  * downstream, and only one of them should blank the page.
  */
 export function parseBreezeEventSources(html: string): BreezeEventSource[] {
-  const sources: BreezeEventSource[] = [];
-
   /*
-   * `event_source.url` then, up to 200 characters later, `event_source.color`.
+   * Every `event_source.url = '…'`, in either quote style, and each one's block
+   * — the text from it up to the next one. The colour is looked for only
+   * inside its own block, so a source with no colour set cannot borrow the
+   * *next* source's, and a source with no colour at all is still a source.
    *
-   * The gap is bounded rather than greedy so that a source with no colour set
-   * cannot swallow the *next* source's colour — with `[\s\S]*?` and a missing
-   * assignment the match runs on into the following block and reports two
-   * sources sharing one colour. 200 characters is comfortably more than the
-   * template puts between them and comfortably less than one full block.
+   * Both of those used to be one pattern — url, then within 200 characters a
+   * colour in single quotes — and in December 2026 Breeze started writing the
+   * colour in double quotes (`event_source.color = "#b2cd92";`) while keeping
+   * the url in single ones. Nothing matched, every embed read as "no sources",
+   * and the whole calendar went dark over a cosmetic field. The colour is
+   * informational; it must never decide whether a category is read.
    */
-  const pattern =
-    /event_source\.url\s*=\s*'([^']+)'[\s\S]{0,200}?event_source\.color\s*=\s*'([^']*)'/g;
+  const urls = [...html.matchAll(/event_source\.url\s*=\s*(['"])(.+?)\1/g)];
 
-  for (const match of html.matchAll(pattern)) {
-    const path = match[1];
-    if (path === undefined) continue;
+  return urls.flatMap((match, index) => {
+    const path = match[2];
+    if (path === undefined || path === '') return [];
 
-    sources.push({
-      path,
-      color: match[2] ?? '',
-      categoryId: /[?&]category_id=([^&']*)/.exec(path)?.[1] ?? '',
-    });
-  }
+    const start = (match.index ?? 0) + match[0].length;
+    const end = urls[index + 1]?.index ?? html.length;
+    const block = html.slice(start, end);
+    const color = /event_source\.color\s*=\s*(['"])([^'"]*)\1/.exec(block)?.[2] ?? '';
 
-  return sources;
+    return [
+      {
+        path,
+        color,
+        categoryId: /[?&]category_id=([^&'"]*)/.exec(path)?.[1] ?? '',
+      },
+    ];
+  });
 }
 
 /** The raw shape of one entry in a Breeze `/ajax/events/details` response. */

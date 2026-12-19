@@ -80,6 +80,47 @@ describe('parseBreezeEventSources', () => {
   });
 
   /**
+   * What Breeze has sent since December 2026: the url still in single quotes,
+   * the colour now in double. The old pattern wanted single quotes for both,
+   * matched nothing, and took the whole calendar down over a cosmetic field.
+   * Copied from the live parish embed (trimmed).
+   */
+  it('reads the double-quoted colour Breeze sends now', () => {
+    const sources = parseBreezeEventSources(`
+      var event_sources = [];
+                  var event_source = {};
+
+                          event_source.url = '/ajax/events/details?category_id=0&oid=230652&rand=914529596';
+              event_source.external = false;
+
+                          event_source.color = "#b2cd92";
+
+          event_source.textColor = '#ffffff';
+
+          event_sources.push(event_source);
+    `);
+
+    expect(sources).toEqual([
+      {
+        path: '/ajax/events/details?category_id=0&oid=230652&rand=914529596',
+        color: '#b2cd92',
+        categoryId: '0',
+      },
+    ]);
+  });
+
+  /** The colour is for show. A source without one is still a calendar to read. */
+  it('keeps a source that has no colour at all', () => {
+    const sources = parseBreezeEventSources(
+      "event_source.url = '/ajax/events/details?category_id=7&oid=1';\nevent_sources.push(event_source);",
+    );
+
+    expect(sources).toEqual([
+      { path: '/ajax/events/details?category_id=7&oid=1', color: '', categoryId: '7' },
+    ]);
+  });
+
+  /**
    * An empty result must be distinguishable from an empty calendar. The Function
    * throws on this rather than returning no events, because a wrong token and a
    * quiet week look identical downstream and only one should blank the page.
