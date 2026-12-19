@@ -26486,7 +26486,13 @@ body.is-editing:has(.inspector-col.is-dragging) {
  * They replaced one `<ul>` per category stacked down the page. Dividing the
  * catalog must not hide any of it — every book is on screen until somebody
  * presses a pill — so the divisions became a filter rather than a set of
- * headings. As many as the parish wants: the row wraps.
+ * headings. As many as the parish wants: the row scrolls sideways rather than
+ * stacking into a block of pills that pushes the books down the page.
+ *
+ * Only for shoppers. The editing row (`.is-editing`) still wraps: its pills
+ * are drag handles with `touch-action: none`, so on a phone a scrolling row
+ * could not be scrolled by its pills, and the reorder measures pills that
+ * would be out of view.
  */
 .shop-filters {
   display: flex;
@@ -26494,6 +26500,27 @@ body.is-editing:has(.inspector-col.is-dragging) {
   gap: var(--space-xs, 0.35rem);
   align-items: center;
   margin: 0 0 var(--space-md, 1rem);
+}
+
+.shop-filters:not(.is-editing) {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  /* Room for the focus ring, which `overflow` would otherwise clip. */
+  padding-block: 3px;
+}
+
+.shop-filters:not(.is-editing)::-webkit-scrollbar {
+  display: none;
+}
+
+.shop-filters:not(.is-editing) > * {
+  flex-shrink: 0;
+  white-space: nowrap;
+  scroll-snap-align: start;
 }
 
 .shop-filter {
