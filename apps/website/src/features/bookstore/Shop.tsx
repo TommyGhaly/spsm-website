@@ -5,6 +5,7 @@ import type { ShopProduct } from "./shopData";
 import { CardPayment } from "./CardPayment";
 import { DragRail } from "@/components/DragRail";
 import { Icon } from "@/components/Icon";
+import { FilterRow } from "./FilterRow";
 import { Cover } from "./Cover";
 import { PendingEditsProvider, usePendingEdits } from "./pendingEdits";
 import { money } from "./money";
@@ -788,7 +789,7 @@ export function Shop({
         </Suspense>
       ) : (
         (rowPills.length > 0 || clearanceToggle) && (
-          <div className="shop-filters" role="group" aria-label="Filter by category">
+          <FilterRow label="Filter by category" activeKey={`${pill}|${clearanceOnly}`}>
             {/* First, and in the accent: it is the row's one advertisement. */}
             {clearanceToggle}
             <button
@@ -817,12 +818,12 @@ export function Shop({
                 <span className="shop-filter__n">{group.count}</span>
               </button>
             ))}
-          </div>
+          </FilterRow>
         )
       )}
 
       {!editing && subParent && subPills.length > 0 && (
-        <div className="shop-filters shop-filters--sub" role="group" aria-label="Filter by subcategory">
+        <FilterRow label="Filter by subcategory" sub activeKey={pill}>
           <button
             type="button"
             className={pill === subParent ? 'shop-filter is-on' : 'shop-filter'}
@@ -844,7 +845,7 @@ export function Shop({
               <span className="shop-filter__n">{group.count}</span>
             </button>
           ))}
-        </div>
+        </FilterRow>
       )}
 
       {/*

@@ -26523,6 +26523,198 @@ body.is-editing:has(.inspector-col.is-dragging) {
   scroll-snap-align: start;
 }
 
+/*
+ * The shopper's row (`FilterRow`), set like the index of a printed catalogue
+ * rather than as a strip of rounded chips.
+ *
+ * ---------------------------------------------------------------------------
+ * Tommy's note was that the pills looked generated — and they did: outlined
+ * capsules with a faded count in each are the default every component kit
+ * ships, and nothing about them belonged to this parish. The rest of the shop
+ * speaks in Garamond, maroon and a gold hairline (see `.shop-head`), so the
+ * row does too: words in small spaced capitals standing on one gold rule, the
+ * chosen one underlined in the accent where it meets it, its count a small
+ * figure set after it the way a catalogue gives a page number.
+ *
+ * Scoped to the frame, so the editing row — whose pills carry grips and
+ * remove buttons and genuinely are objects to drag — keeps its own look.
+ *
+ * Moving it: with the scrollbar hidden, an arrow at each end that has
+ * somewhere to go, over a fade that says there is more that way. A mask
+ * rather than a painted gradient, so the fade is right on any ground.
+ * ---------------------------------------------------------------------------
+ */
+.shop-filters-frame {
+  position: relative;
+  margin: 0 0 var(--space-md, 1rem);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-gold, #b08d43) 45%, transparent);
+}
+
+.shop-filters-frame > .shop-filters {
+  gap: 1.6rem;
+  margin: 0;
+  /* Nothing to snap: the arrows place the row exactly, and a snap would tug
+     the first new tag back under the fade. */
+  scroll-snap-type: none;
+  /* The underline meets the frame's rule, so no padding beneath. */
+  padding-block: 3px 0;
+  --fade-l: 0px;
+  --fade-r: 0px;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 var(--fade-l),
+    #000 calc(100% - var(--fade-r)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 var(--fade-l),
+    #000 calc(100% - var(--fade-r)),
+    transparent 100%
+  );
+}
+
+.shop-filters-frame.can-left > .shop-filters {
+  --fade-l: 3rem;
+}
+
+.shop-filters-frame.can-right > .shop-filters {
+  --fade-r: 3rem;
+}
+
+.shop-filters-frame .shop-filter {
+  gap: 0.3rem;
+  align-items: baseline;
+  padding: 0.45rem 0 0.55rem;
+  font-family: var(--font-ui, system-ui, sans-serif);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--color-ink-soft, #4b413e);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: inset 0 -2px 0 transparent;
+  transition: color 140ms ease, box-shadow 140ms ease;
+}
+
+.shop-filters-frame .shop-filter:hover {
+  color: var(--color-ink, #1c1614);
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--color-gold, #b08d43) 60%, transparent);
+}
+
+.shop-filters-frame .shop-filter.is-on {
+  color: var(--color-ink, #1c1614);
+  background: none;
+  box-shadow: inset 0 -2px 0 var(--color-accent, #992a21);
+}
+
+.shop-filters-frame .shop-filter:focus-visible {
+  outline: 2px solid var(--color-gold, #b08d43);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* The count: a small figure after the word, like a page number. */
+.shop-filters-frame .shop-filter__n {
+  font-family: var(--font-display, 'EB Garamond', Georgia, serif);
+  font-size: 0.875rem;
+  font-weight: normal;
+  letter-spacing: 0;
+  text-transform: none;
+  font-variant-numeric: oldstyle-nums;
+  color: var(--color-ink-faint, #6f5f5a);
+  opacity: 1;
+}
+
+/* Clearance: the row's one advertisement, so it is in the accent — and its
+   offer is set in italic Garamond, the way a price card would say it. */
+.shop-filters-frame .shop-filter--sale,
+.shop-filters-frame .shop-filter--sale:hover,
+.shop-filters-frame .shop-filter--sale.is-on {
+  color: var(--color-accent, #992a21);
+  font-weight: 600;
+}
+
+.shop-filters-frame .shop-filter__deal {
+  font-family: var(--font-display, 'EB Garamond', Georgia, serif);
+  font-size: 0.9375rem;
+  font-style: italic;
+  font-weight: normal;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* The subcategory row: a step in, under a rule of its own, in ordinary case
+   so it reads as the level below rather than a second copy of the first. */
+.shop-filters-frame.shop-filters--sub {
+  margin-top: -0.25rem;
+  border-bottom-color: color-mix(in srgb, var(--color-gold, #b08d43) 25%, transparent);
+}
+
+.shop-filters--sub > .shop-filters {
+  gap: 1.25rem;
+}
+
+.shop-filters--sub .shop-filter {
+  font-family: var(--font-display, 'EB Garamond', Georgia, serif);
+  font-size: var(--type-small, 0.9375rem);
+  font-weight: normal;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* The arrows: a chevron and nothing else, standing in the fade. */
+.shop-filters__nudge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  padding: 0;
+  color: var(--color-ink-soft, #4b413e);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+
+.shop-filters__nudge[hidden] {
+  display: none;
+}
+
+.shop-filters__nudge:hover {
+  color: var(--color-accent, #992a21);
+}
+
+.shop-filters__nudge--left {
+  left: 0;
+  justify-items: start;
+}
+
+.shop-filters__nudge--right {
+  right: 0;
+  justify-items: end;
+}
+
+/* `chevron` points down; turned to point along the row. */
+.shop-filters__nudge--left svg {
+  transform: rotate(90deg);
+}
+
+.shop-filters__nudge--right svg {
+  transform: rotate(-90deg);
+}
+
+.shop-filters--sub > .shop-filters__nudge--left {
+  left: 0.75rem;
+}
+
 .shop-filter {
   display: inline-flex;
   gap: 0.4rem;
