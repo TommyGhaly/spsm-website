@@ -26580,6 +26580,17 @@ body.is-editing:has(.inspector-col.is-dragging) {
   --fade-l: 3rem;
 }
 
+/* Something to hold: the row says it can be dragged once there is more of it. */
+.shop-filters-frame:is(.can-left, .can-right) > .shop-filters {
+  cursor: grab;
+  user-select: none;
+}
+
+.shop-filters-frame > .shop-filters.is-grabbing,
+.shop-filters-frame > .shop-filters.is-grabbing .shop-filter {
+  cursor: grabbing;
+}
+
 .shop-filters-frame.can-right > .shop-filters {
   --fade-r: 3rem;
 }

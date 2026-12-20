@@ -14,8 +14,9 @@ import { Icon } from "@/components/Icon";
  * page, there is no bar to grab, and the last categories sat off the edge with
  * no sign they were there.
  *
- * So three things, all of them only while the row actually overflows:
+ * So four things, all of them only while the row actually overflows:
  *
+ * - hold and drag with the mouse, the way a phone flicks it;
  * - an arrow at each end that has somewhere to go, over a fade, which both says
  *   "there is more this way" and is the button that goes there;
  * - the mouse wheel turns into a sideways scroll while the pointer is on the
@@ -98,6 +99,87 @@ export function FilterRow({
     };
     row.addEventListener("wheel", onWheel, { passive: false });
     return () => row.removeEventListener("wheel", onWheel);
+  }, []);
+
+  /*
+   * Hold and drag, with a mouse. A finger already scrolls the row natively, so
+   * only `pointerType === "mouse"` is taken over here.
+   *
+   * A press that moves less than a few pixels is still a click on the tag under
+   * it; past that it becomes a drag, and the click the browser sends when the
+   * button comes up is swallowed so a drag never also picks a category. The
+   * pointer is captured only once it is a drag, so a plain click is untouched.
+   */
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const SLOP = 5;
+    let down: { id: number; x: number; scroll: number } | null = null;
+    let dragging = false;
+    let swallowClick = false;
+
+    const onDown = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse" || event.button !== 0) return;
+      if (row.scrollWidth <= row.clientWidth) return;
+      down = { id: event.pointerId, x: event.clientX, scroll: row.scrollLeft };
+      dragging = false;
+    };
+
+    const onMove = (event: PointerEvent) => {
+      if (!down || event.pointerId !== down.id) return;
+      if (!(event.buttons & 1)) {
+        end();
+        return;
+      }
+      const dx = event.clientX - down.x;
+      if (!dragging) {
+        if (Math.abs(dx) < SLOP) return;
+        dragging = true;
+        row.setPointerCapture(down.id);
+        row.classList.add("is-grabbing");
+      }
+      event.preventDefault();
+      row.scrollLeft = down.scroll - dx;
+    };
+
+    const end = () => {
+      if (down && dragging) {
+        swallowClick = true;
+        // If no click follows (released off the row), stop waiting for one.
+        window.setTimeout(() => (swallowClick = false), 0);
+        if (row.hasPointerCapture(down.id)) row.releasePointerCapture(down.id);
+      }
+      row.classList.remove("is-grabbing");
+      down = null;
+      dragging = false;
+    };
+
+    const onClick = (event: MouseEvent) => {
+      if (!swallowClick) return;
+      swallowClick = false;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+
+    // Buttons and text would otherwise start the browser's own drag.
+    const onDragStart = (event: DragEvent) => event.preventDefault();
+
+    row.addEventListener("pointerdown", onDown);
+    row.addEventListener("pointermove", onMove);
+    row.addEventListener("pointerup", end);
+    row.addEventListener("pointercancel", end);
+    row.addEventListener("lostpointercapture", end);
+    row.addEventListener("click", onClick, true);
+    row.addEventListener("dragstart", onDragStart);
+    return () => {
+      row.removeEventListener("pointerdown", onDown);
+      row.removeEventListener("pointermove", onMove);
+      row.removeEventListener("pointerup", end);
+      row.removeEventListener("pointercancel", end);
+      row.removeEventListener("lostpointercapture", end);
+      row.removeEventListener("click", onClick, true);
+      row.removeEventListener("dragstart", onDragStart);
+    };
   }, []);
 
   /* The chosen tag into view — sideways only, never moving the page. */
